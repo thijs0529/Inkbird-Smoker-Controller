@@ -26,6 +26,22 @@ DP 102 (121 bytes, settings) - this frame is also used to WRITE settings:
     9, 23-26          alarm state (set by the controller when a target is reached)
     119-120 uint16    CRC16/Modbus
     (rest unknown, exposed raw for further reverse engineering)
+
+The ISC-028BW uses shorter frames (captured over Wi-Fi and checked on one unit):
+
+DP 101 (11 bytes, live data, NO CRC):
+    0-9    5x uint16  pit, probe 1-4 temperatures (F x 10)
+    10     uint8      fan output %
+
+DP 102 (92 bytes, settings), seen only when a setting changes.
+Compared before / after changes on the controller; the rest is unknown and sent back as is:
+    0      uint8      fan switch
+    7-8    uint16     grill target temperature (F x 10)
+    9-10   uint16     pit high limit? (F x 10, 5900 = off)
+    11-18  4x uint16  probe 1-4 target (F x 10, 5900 = off), probe 1 confirmed
+    19-22  2x uint16  unknown limits, became 32 F and 572 F with a pit / probe target set
+    81                probably armed probe targets (0x40 with probe 1 set)
+    90-91  uint16     CRC16/Modbus
 """
 
 from __future__ import annotations
@@ -38,6 +54,8 @@ from dataclasses import dataclass, field
 NO_PROBE_THRESHOLD = 6000
 LIVE_LEN = 27
 SETTINGS_LEN = 121
+LIVE_028_LEN = 11
+SETTINGS_028_LEN = 92
 
 
 def crc16_modbus(data: bytes) -> int:
@@ -71,7 +89,7 @@ class LiveData:
     probes_f: list[float | None]
     grill_target_f: float | None
     fan_pct: int | None
-    fan_on: bool
+    fan_on: bool | None  # None = not in this frame (ISC-028BW)
     raw: bytes = field(repr=False)
     # Battery % of the wireless probes 3 and 4 (bytes 17 and 18)
     probe_battery: list[int | None] = field(default_factory=lambda: [None, None])
@@ -166,3 +184,45 @@ def decode_settings_bytes(frame: bytes | None) -> SettingsData | None:
     return SettingsData(
         grill_target_f=_temp(target), fan_on=frame[0] == 1, raw=frame, alarms_f=alarms
     )
+
+
+# --- ISC-028BW ----------------------------------------------------------------
+def decode_live_028(frame: bytes | None) -> LiveData | None:
+    """Decode an ISC-028BW live frame: no CRC, pit target or regulation in it."""
+    if not frame or len(frame) != LIVE_028_LEN:
+        return None
+    return LiveData(
+        probes_f=[_temp(t) for t in struct.unpack_from("<5H", frame, 0)],
+        grill_target_f=None,
+        fan_pct=frame[10] if frame[10] <= 100 else None,
+        fan_on=None,
+        raw=frame,
+    )
+
+
+def decode_settings_028(frame: bytes | None) -> SettingsData | None:
+    """Decode an ISC-028BW settings frame."""
+    if not frame or len(frame) != SETTINGS_028_LEN or not _crc_ok(frame):
+        return None
+    alarms = struct.unpack_from("<4H", frame, 11)
+    return SettingsData(
+        grill_target_f=_temp(struct.unpack_from("<H", frame, 7)[0]),
+        fan_on=frame[0] == 1,
+        raw=frame,
+        alarms_f=[None if raw >= TARGET_OFF else _temp(raw) for raw in alarms],
+    )
+
+
+def encode_settings_028(
+    base: bytes, *, fan_on: bool | None = None, grill_target_f10: int | None = None
+) -> bytes:
+    """Copy of an ISC-028BW settings frame with regulation / pit target changed, fresh CRC."""
+    if decode_settings_028(base) is None:
+        raise ValueError("invalid settings frame")
+    frame = bytearray(base)
+    if fan_on is not None:
+        frame[0] = 1 if fan_on else 0
+    if grill_target_f10 is not None:
+        struct.pack_into("<H", frame, 7, grill_target_f10)
+    struct.pack_into("<H", frame, SETTINGS_028_LEN - 2, crc16_modbus(bytes(frame[:-2])))
+    return bytes(frame)
