@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkbird Smoker Controller for Home Assistant – ISC-029BW, ISC-028BW, ISC-027BW, ISC-007BW (HACS)</title>
+<meta name="description" content="Free, local Home Assistant integration (HACS) for INKBIRD BBQ and smoker fan controllers ISC-029BW, ISC-028BW, ISC-027BW and ISC-007BW: pit and probe temperatures, pit target, fan regulation, probe done alerts, stall detection and time to done over Bluetooth and Wi-Fi.">
+<meta name="keywords" content="Inkbird, Home Assistant, HACS, ISC-029BW, ISC-028BW, ISC-027BW, ISC-007BW, smoker controller, BBQ controller, kamado, fan controller, Tuya, Bluetooth">
+<link rel="canonical" href="https://thijs0529.github.io/Inkbird-Smoker-Controller/">
+<link rel="icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Inkbird Smoker Controller for Home Assistant">
+<meta property="og:description" content="Local Home Assistant integration for INKBIRD smoker &amp; BBQ controllers (ISC-029BW, ISC-028BW, ISC-027BW, ISC-007BW). Pit control, probe alerts, stall detection.">
+<meta property="og:url" content="https://thijs0529.github.io/Inkbird-Smoker-Controller/">
+<meta property="og:image" content="https://thijs0529.github.io/Inkbird-Smoker-Controller/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Inkbird Smoker Controller for Home Assistant",
+  "applicationCategory": "HomeAutomation",
+  "operatingSystem": "Home Assistant",
+  "description": "Local Home Assistant integration (HACS) for INKBIRD smoker and BBQ fan controllers ISC-029BW, ISC-028BW, ISC-027BW and ISC-007BW.",
+  "url": "https://thijs0529.github.io/Inkbird-Smoker-Controller/",
+  "downloadUrl": "https://github.com/thijs0529/Inkbird-Smoker-Controller/releases",
+  "codeRepository": "https://github.com/thijs0529/Inkbird-Smoker-Controller",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}
+}
+</script>
+<style>
+  :root { --bg:#fbf8f4; --fg:#1d1b19; --muted:#6b645c; --accent:#c4471f; --card:#fff; --line:#e8e1d8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161412; --fg:#f1ece6; --muted:#a39a90; --accent:#f07a4e; --card:#201d1a; --line:#332e29; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { text-align:center; padding: 24px 0 8px; }
+  header img { width: 88px; height: 88px; }
+  h1 { font-size: clamp(28px, 5vw, 40px); line-height:1.15; margin: 12px 0 8px; }
+  h2 { font-size: 24px; margin: 40px 0 12px; }
+  .lead { color: var(--muted); font-size: 19px; margin: 0 auto; max-width: 640px; }
+  .models { font-weight: 600; letter-spacing: .02em; margin: 12px 0 0; }
+  .buttons { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin: 24px 0 8px; }
+  .btn { display:inline-block; padding: 12px 20px; border-radius: 10px; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--fg); background:var(--card); }
+  .btn.primary { background: var(--accent); color:#fff; border-color: var(--accent); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding:0; list-style:none; }
+  .grid li { background: var(--card); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .grid b { display:block; }
+  table { width:100%; border-collapse: collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding: 10px 12px; border-bottom:1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 14px; color: var(--muted); font-weight:600; }
+  ol li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+  .note { color: var(--muted); font-size: 15px; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 14px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <img src="icon.png" alt="Inkbird Smoker Controller icon" width="88" height="88">
+  <h1>Inkbird Smoker Controller for Home Assistant</h1>
+  <p class="lead">One free, local integration for INKBIRD BBQ, smoker and kamado fan controllers. It recognises your model and only creates what that model has.</p>
+  <p class="models">ISC-029BW · ISC-028BW · ISC-027BW · ISC-007BW</p>
+  <div class="buttons">
+    <a class="btn primary" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thijs0529&amp;repository=Inkbird-Smoker-Controller&amp;category=integration">Open in HACS</a>
+    <a class="btn" href="https://github.com/thijs0529/Inkbird-Smoker-Controller">GitHub &amp; documentation</a>
+    <a class="btn" href="https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013">Forum topic</a>
+  </div>
+  <p class="note">Unofficial – not affiliated with or endorsed by Inkbird.</p>
+</header>
+
+<h2>Features</h2>
+<ul class="grid">
+  <li><b>🌡️ Pit + meat probes</b>Live over Bluetooth, Wi-Fi as fallback.</li>
+  <li><b>🎯 Pit target</b>Read and set it from Home Assistant.</li>
+  <li><b>🔄 Fan regulation</b>Start or stop automatic regulation, see fan output in %.</li>
+  <li><b>🔔 Probe done alerts</b>Critical alerts on your phone that repeat until you tap <i>Seen</i>.</li>
+  <li><b>📟 Controller beeps too</b>Probe targets from Home Assistant go to the controller; stopping in HA silences it.</li>
+  <li><b>⏱️ Time to done</b>Estimated per probe.</li>
+  <li><b>🧱 Stall detection</b>Alerts at the start and end of the stall – time to wrap.</li>
+  <li><b>🚪 Lid open detection</b>No false "pit off target" alerts.</li>
+  <li><b>📒 Cook log</b>Last 20 cooks and a summary notification.</li>
+  <li><b>🍖 Presets</b>Pit and core target in one tap.</li>
+  <li><b>📱 Live Activity</b>On the iPhone lock screen, Live Update on Android.</li>
+  <li><b>📡 Fully local</b>No cloud while you cook.</li>
+</ul>
+
+<h2>Supported models</h2>
+<table>
+  <tr><th>Model</th><th>Connection</th><th>Probes</th><th>Status</th></tr>
+  <tr><td><b>ISC-029BW</b></td><td>Bluetooth + Wi-Fi</td><td>pit + 2 wired + 2 wireless</td><td>tested</td></tr>
+  <tr><td><b>ISC-028BW</b></td><td>Wi-Fi (Bluetooth untested)</td><td>pit + 4 wired</td><td>Wi-Fi tested on one unit</td></tr>
+  <tr><td><b>ISC-027BW</b></td><td>Bluetooth</td><td>pit + 3</td><td>experimental</td></tr>
+  <tr><td><b>ISC-007BW</b></td><td>Bluetooth + Wi-Fi</td><td>pit + 2</td><td>experimental</td></tr>
+</table>
+<p class="note">Works with Kamado Joe, Big Green Egg, Primo, Vision Grill, Weber and other kamado and charcoal grills that use an INKBIRD fan controller.</p>
+
+<h2>Install in a minute</h2>
+<ol>
+  <li>Open <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=thijs0529&amp;repository=Inkbird-Smoker-Controller&amp;category=integration">Inkbird Smoker Controller in HACS</a> and download it.</li>
+  <li>Restart Home Assistant.</li>
+  <li>Go to <b>Settings → Devices &amp; services → Add integration</b> and pick <b>Inkbird Smoker Controller</b>. Bluetooth controllers nearby are found automatically.</li>
+</ol>
+<p>Step-by-step setup per model, all entities and the FAQ are in the <a href="https://github.com/thijs0529/Inkbird-Smoker-Controller#readme">README on GitHub</a>.</p>
+
+<h2>Questions or a model that isn't listed?</h2>
+<p>Ask in the <a href="https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013">Home Assistant forum topic</a> or open an <a href="https://github.com/thijs0529/Inkbird-Smoker-Controller/issues">issue on GitHub</a>. Diagnostics from your controller help to add or improve a model.</p>
+
+<footer>MIT licensed · <a href="https://github.com/thijs0529/Inkbird-Smoker-Controller">github.com/thijs0529/Inkbird-Smoker-Controller</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://thijs0529.github.io/Inkbird-Smoker-Controller/sitemap.xml
