@@ -17,7 +17,9 @@ async def test_no_settings_notice(hass: HomeAssistant) -> None:
     entry.add_to_hass(hass)
     data = SimpleNamespace(available=True, settings_raw=None)
     entry.runtime_data = SimpleNamespace(
-        coordinator=SimpleNamespace(model=SimpleNamespace(family=FAMILY_TUYA_FRAMES), data=data)
+        coordinator=SimpleNamespace(
+            model=SimpleNamespace(family=FAMILY_TUYA_FRAMES, read_only=False), data=data
+        )
     )
     repairs = Repairs(hass, entry)
     issue_id = f"no_settings_{entry.entry_id}"

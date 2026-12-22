@@ -49,10 +49,11 @@ from .overshoot import OvershootGuard
 from .protocol import (
     LiveData,
     SettingsData,
+    _b64,
     c_to_f10,
-    decode_live,
+    decode_live_028,
     decode_live_bytes,
-    decode_settings,
+    decode_settings_028,
     decode_settings_bytes,
     encode_settings,
 )
@@ -164,9 +165,16 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self.guard.load(await self._guard_store.async_load())
         self._unsub_tick = async_track_time_interval(self.hass, self._tick, timedelta(minutes=1))
         stored = await self._store.async_load()
-        if stored and stored.get("settings") and self.data.settings_raw is None:
+        # The ISC-028BW only sends settings when they change, so a stored frame could show an
+        # old pit target for a long time: leave it unknown there.
+        if (
+            stored
+            and stored.get("settings")
+            and self.data.settings_raw is None
+            and not self.model.short_frames
+        ):
             with contextlib.suppress(ValueError):
-                self._apply_settings(decode_settings_bytes(bytes.fromhex(stored["settings"])))
+                self._apply_settings(self._decode_settings(bytes.fromhex(stored["settings"])))
         if self._wifi:
             self._wifi.start()
         self._ble.start()
@@ -182,14 +190,24 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             await self.hass.async_add_executor_job(self._wifi.stop)
 
     # --- shared ---------------------------------------------------------
+    def _decode_live(self, frame: bytes | None) -> LiveData | None:
+        return decode_live_028(frame) if self.model.short_frames else decode_live_bytes(frame)
+
+    def _decode_settings(self, frame: bytes | None) -> SettingsData | None:
+        if self.model.short_frames:
+            return decode_settings_028(frame)
+        return decode_settings_bytes(frame)
+
     @callback
     def _apply_live(self, live: LiveData | None) -> None:
         if live is None:
             return
         self.data.probes_f = live.probes_f
+        self.data.fan_pct = live.fan_pct
+        if self.model.short_frames:
+            return  # pit target and regulation only come with the settings frame
         self.data.grill_target_f = live.grill_target_f  # unknown when the controller says so
         self.data.fan_on = live.fan_on
-        self.data.fan_pct = live.fan_pct
         self.data.probe_battery = live.probe_battery
         self.data.probe_docked = live.probe_docked
 
@@ -388,7 +406,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
 
     @property
     def can_write_settings(self) -> bool:
-        """False while pit target / regulation cannot be changed yet (029/028: no settings)."""
+        """False while pit target / regulation cannot be changed (yet)."""
+        if self.model.read_only:
+            return False
         if self.model.family == FAMILY_TUYA_FRAMES:
             return self.data.settings_raw is not None
         return True
@@ -444,10 +464,14 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         grill_target_f10: int | None = None,
         alarms_f10: dict[int, int | None] | None = None,
     ) -> None:
-        """ISC-029BW / ISC-028BW: send the last settings frame back with fields changed."""
+        """ISC-029BW: send the last settings frame back with fields changed."""
+        if self.model.read_only:
+            raise HomeAssistantError(
+                f"The {self.model.name} is read only for now: change this on the controller"
+            )
         base = self.data.settings_raw
         if base is None:
-            # The ISC-029BW / 028BW only accept a complete settings frame, which they send
+            # The ISC-029BW only accepts a complete settings frame, which it sends
             # over Wi-Fi (DP 102) or Bluetooth (FFF5). Without it there is nothing to edit.
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -492,11 +516,11 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             self.async_set_updated_data(state)
             return
         if DP_LIVE in dps:
-            self._apply_live(decode_live(str(dps[DP_LIVE])))
+            self._apply_live(self._decode_live(_b64(str(dps[DP_LIVE]))))
         if isinstance(dps.get(DP_STATE), int) and dps[DP_STATE] & GRILL_UNPLUGGED_BIT:
             state.probes_f[0] = None
         if DP_SETTINGS in dps:
-            self._apply_settings(decode_settings(str(dps[DP_SETTINGS])))
+            self._apply_settings(self._decode_settings(_b64(str(dps[DP_SETTINGS]))))
         if DP_LIVE in dps or DP_STATE in dps:
             self._analyze()
         self.async_set_updated_data(state)
@@ -536,14 +560,14 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         state = self.data
         if family == FAMILY_TUYA_FRAMES:
             if short == "fff2":
-                live = decode_live_bytes(frame)
+                live = self._decode_live(frame)
                 if live is None:
                     return
                 state.raw_ble_live = frame
                 self._apply_live(live)
                 self._analyze()
             elif short == "fff5":
-                self._apply_settings(decode_settings_bytes(frame))
+                self._apply_settings(self._decode_settings(frame))
             self.async_set_updated_data(state)
             return
 

@@ -26,8 +26,10 @@ async def async_setup_entry(
         AlertsSwitch(rt),
         PitMonitoringSwitch(rt),
         LiveActivitySwitch(rt),
-        StopWhenDoneSwitch(rt),
     ]
+    if not rt.coordinator.model.read_only:
+        # it must not look active on a controller we can't switch off
+        entities.append(StopWhenDoneSwitch(rt))
     if not rt.coordinator.has_fan_mode:
         # models without a fixed fan speed: automatic regulation on/off
         entities.insert(0, RegulationSwitch(rt))

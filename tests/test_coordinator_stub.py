@@ -115,6 +115,7 @@ def make(model):
     c._wifi = None
     c._ble = FakeBle()
     c.analyzer = co.CookAnalyzer(co.MEAT_PROBES)
+    c._store = co.Store()
     c._cook_store = co.Store()
     c._cook_saved = 0.0
     c.targets_fn = lambda: [None] * co.MEAT_PROBES
@@ -163,6 +164,58 @@ def test_writes_need_a_base_frame():
         assert "No settings" in str(err)
     else:
         raise AssertionError("expected an error without a base frame")
+
+
+# Real ISC-028BW frames over Wi-Fi (DP 101 / DP 102)
+LIVE_028 = "4QLfAugC9wLsAgA="
+SETTINGS_028 = (
+    "AAAAAAAAAMoIDBcMFwwXDBcMFwAAAAAAAAAAAAAAAAAAAAUFBQUFAAAAAAAA/wAAAAAAAP8AAAAAAAD/"
+    "AAAAAAAA/wAAAAAAAP8AAAAAAAEBAAAASSYHKAH5QKU="
+)
+
+
+def test_028_reads_its_short_frames():
+    c = make("isc028bw")
+    c._apply_dps({"103": 0, "109": False})
+    c._apply_dps({"101": LIVE_028})
+    assert c.data.probes_f == [73.7, 73.5, 74.4, 75.9, 74.8] and c.data.fan_pct == 0
+    assert c.data.grill_target_f is None and c.data.fan_on is None  # not in the live frame
+    c._apply_dps({"102": SETTINGS_028})
+    assert c.data.grill_target_f == 225.0 and c.data.fan_on is False
+    c._apply_dps({"101": LIVE_028})
+    assert c.data.grill_target_f == 225.0  # a live frame must not wipe the settings
+
+
+def test_028_no_probe_and_bad_frames():
+    c = make("isc028bw")
+    live = struct.pack("<5HB", 2250, 6000, 6000, 1400, 6000, 255)
+    c._apply_dps({"101": co.base64.b64encode(live).decode()})
+    assert c.data.probes_f == [225.0, None, None, 140.0, None] and c.data.fan_pct is None
+    c._apply_dps({"101": co.base64.b64encode(live[:-1]).decode()})  # wrong length
+    assert c.data.probes_f[0] == 225.0
+    broken = bytearray(co.base64.b64decode(SETTINGS_028))
+    broken[7] ^= 1
+    c._apply_dps({"102": co.base64.b64encode(broken).decode()})  # bad CRC
+    assert c.data.settings_raw is None and c.data.grill_target_f is None
+
+
+def test_028_never_writes():
+    c = make("isc028bw")
+    sent = []
+    c._wifi = types.SimpleNamespace(available=True, send_dps=sent.append)
+    c._apply_dps({"102": SETTINGS_028})
+    assert c.can_write_settings is False
+    for write in (
+        lambda: c.async_write_settings(fan_on=True),
+        lambda: c.async_set_pit_target(110),
+        lambda: c.async_write_device_alarm(0, 70),
+    ):
+        try:
+            asyncio.run(write())
+        except co.HomeAssistantError:
+            continue
+        raise AssertionError("a write to the ISC-028BW must be refused")
+    assert not sent and not c._ble.writes
 
 
 def test_029_still_uses_its_frames():

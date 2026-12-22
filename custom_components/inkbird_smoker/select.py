@@ -71,6 +71,8 @@ class PresetSelect(InkbirdEntity, SelectEntity, RestoreEntity):
             self.runtime.probe_targets[i] = preset.core
         # probe target number entities read from runtime; refresh them
         self.coordinator.async_update_listeners()
+        if self.coordinator.model.read_only:
+            return  # only the core targets in Home Assistant
         await self.coordinator.async_set_pit_target(preset.pit)
         # models with probe alarms in the controller also get the core target there,
         # so the controller beeps by itself

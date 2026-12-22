@@ -42,6 +42,10 @@ class Model:
     fixed_fan: bool = False
     # Tuya product ids, for detection after the Smart Life / cloud login
     tuya_product_ids: tuple[str, ...] = ()
+    # short ISC-028BW frames instead of the ISC-029BW ones
+    short_frames: bool = False
+    # nothing is ever written to the controller (frame layout not confirmed enough)
+    read_only: bool = False
     # not tested on real hardware yet
     experimental: bool = False
     note: str = ""
@@ -68,8 +72,11 @@ MODELS: dict[str, Model] = {
         wifi=True,
         ble_names=("ISC-028",),
         tuya_names=("028",),
+        tuya_product_ids=("8l5th5vqvszbuvlm",),
+        short_frames=True,
+        read_only=True,
         experimental=True,
-        note="Bluetooth + Wi-Fi, wired probes. Assumed to use the ISC-029BW frames.",
+        note="Bluetooth + Wi-Fi, wired probes. Read only; Wi-Fi tested on one unit, Bluetooth untested.",
     ),
     "isc027bw": Model(
         key="isc027bw",
