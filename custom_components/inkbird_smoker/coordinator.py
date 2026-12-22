@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import contextlib
 import logging
@@ -56,10 +57,12 @@ from .protocol import (
     decode_settings_028,
     decode_settings_bytes,
     encode_settings,
+    encode_settings_028,
 )
 from .tuya import TuyaLink
 
 _LOGGER = logging.getLogger(__name__)
+CONFIRM_TIMEOUT = 10  # s for the ISC-028BW to report a changed setting back
 
 
 @dataclass
@@ -116,6 +119,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self.device_id: str = entry.unique_id or entry.data.get(CONF_DEVICE_ID) or entry.entry_id
         self.data = InkbirdState()
         self._store: Store[dict[str, str]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.settings")
+        # ISC-028BW: one write at a time, each confirmed by the controller's own report
+        self._settings_lock = asyncio.Lock()
+        self._settings_reported = asyncio.Event()
         self._wifi: TuyaLink | None = None
         if self.model.wifi and entry.data.get(CONF_HOST) and entry.data.get(CONF_LOCAL_KEY):
             self._wifi = TuyaLink(
@@ -407,8 +413,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
     @property
     def can_write_settings(self) -> bool:
         """False while pit target / regulation cannot be changed (yet)."""
-        if self.model.read_only:
-            return False
+        if self.model.short_frames:
+            return self._wifi_ready and self.data.settings_raw is not None
         if self.model.family == FAMILY_TUYA_FRAMES:
             return self.data.settings_raw is not None
         return True
@@ -465,10 +471,13 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         alarms_f10: dict[int, int | None] | None = None,
     ) -> None:
         """ISC-029BW: send the last settings frame back with fields changed."""
-        if self.model.read_only:
-            raise HomeAssistantError(
-                f"The {self.model.name} is read only for now: change this on the controller"
-            )
+        if self.model.short_frames:
+            if alarms_f10:
+                raise HomeAssistantError(
+                    f"Probe targets on the {self.model.name} can only be changed on the controller"
+                )
+            await self._write_028(fan_on, grill_target_f10)
+            return
         base = self.data.settings_raw
         if base is None:
             # The ISC-029BW only accepts a complete settings frame, which it sends
@@ -492,6 +501,50 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._apply_settings(decode_settings_bytes(frame))
         self.async_set_updated_data(self.data)
 
+    async def _write_028(self, fan_on: bool | None, grill_target_f10: int | None) -> None:
+        """ISC-028BW: change regulation / pit target and wait until the controller reports it.
+
+        State only changes with that report, never because we sent something. Without it we no
+        longer know the controller's settings, so they become unknown and writing is blocked.
+        """
+        async with self._settings_lock:
+            base = self.data.settings_raw
+            if self._wifi is None or not self._wifi.available or base is None:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="no_settings_wifi" if self._wifi_ready else "no_settings",
+                )
+            frame = encode_settings_028(base, fan_on=fan_on, grill_target_f10=grill_target_f10)
+            if frame == base:
+                return
+            self._settings_reported.clear()
+            self._wifi.send_dps({DP_SETTINGS: base64.b64encode(frame).decode()})
+            try:
+                async with asyncio.timeout(CONFIRM_TIMEOUT):
+                    while not self._has_settings(fan_on, grill_target_f10):
+                        await self._settings_reported.wait()
+                        self._settings_reported.clear()
+            except TimeoutError as err:
+                self._forget_settings()
+                self.async_set_updated_data(self.data)
+                raise HomeAssistantError(
+                    f"The {self.model.name} did not confirm the change: check the controller"
+                ) from err
+
+    def _has_settings(self, fan_on: bool | None, grill_target_f10: int | None) -> bool:
+        settings = self._decode_settings(self.data.settings_raw)
+        return (
+            settings is not None
+            and (fan_on is None or settings.fan_on == fan_on)
+            and (grill_target_f10 is None or settings.grill_target_f == grill_target_f10 / 10)
+        )
+
+    @callback
+    def _forget_settings(self) -> None:
+        self.data.settings_raw = None
+        self.data.fan_on = None
+        self.data.grill_target_f = None
+
     # --- Wi-Fi (worker thread) --------------------------------------------
     def _dps_from_thread(self, dps: dict[str, Any]) -> None:
         self.hass.loop.call_soon_threadsafe(self._apply_dps, dps)
@@ -502,6 +555,10 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
     @callback
     def _apply_wifi(self, available: bool) -> None:
         self.data.wifi_connected = available
+        if not available and self.model.short_frames:
+            # changes made while we are away are not reported: writing an old frame back
+            # would undo them
+            self._forget_settings()
         self.async_set_updated_data(self.data)
 
     @callback
@@ -521,6 +578,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             state.probes_f[0] = None
         if DP_SETTINGS in dps:
             self._apply_settings(self._decode_settings(_b64(str(dps[DP_SETTINGS]))))
+            if self.model.short_frames:
+                self._settings_reported.set()
         if DP_LIVE in dps or DP_STATE in dps:
             self._analyze()
         self.async_set_updated_data(state)

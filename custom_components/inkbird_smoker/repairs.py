@@ -35,7 +35,6 @@ class Repairs:
         data = coordinator.data
         waiting = (
             coordinator.model.family == FAMILY_TUYA_FRAMES
-            and not coordinator.model.read_only  # nothing to change there anyway
             and data.available
             and data.settings_raw is None
         )

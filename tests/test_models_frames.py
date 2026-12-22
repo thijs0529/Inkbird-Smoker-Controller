@@ -44,7 +44,7 @@ def test_profiles():
     assert m["isc007bw"].wifi and m["isc007bw"].fixed_fan and m["isc007bw"].meat_probes == 2
     assert models.model_from_tuya_product("s6xz314im2e1glep").key == "isc007bw"
     assert models.model_from_tuya_product("8l5th5vqvszbuvlm").key == "isc028bw"
-    assert m["isc028bw"].read_only and not m["isc029bw"].read_only
+    assert m["isc028bw"].short_frames and not m["isc029bw"].short_frames
     assert models.get_model(None).key == models.DEFAULT_MODEL
 
 

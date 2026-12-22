@@ -33,12 +33,14 @@ DP 101 (11 bytes, live data, NO CRC):
     0-9    5x uint16  pit, probe 1-4 temperatures (F x 10)
     10     uint8      fan output %
 
-DP 102 (92 bytes, settings), seen only when a setting changes. The CRC and pit target
-are confirmed; the other positions are the ISC-029BW ones shifted by -4, unconfirmed:
+DP 102 (92 bytes, settings), seen only when a setting changes.
+Compared before / after changes on the controller; the rest is unknown and sent back as is:
     0      uint8      fan switch
     7-8    uint16     grill target temperature (F x 10)
-    9-10   uint16     pit high limit (F x 10, 5900 = off)
-    11-18  4x uint16  probe 1-4 target (F x 10, 5900 = off)
+    9-10   uint16     pit high limit? (F x 10, 5900 = off)
+    11-18  4x uint16  probe 1-4 target (F x 10, 5900 = off), probe 1 confirmed
+    19-22  2x uint16  unknown limits, became 32 F and 572 F with a pit / probe target set
+    81                probably armed probe targets (0x40 with probe 1 set)
     90-91  uint16     CRC16/Modbus
 """
 
@@ -199,7 +201,7 @@ def decode_live_028(frame: bytes | None) -> LiveData | None:
 
 
 def decode_settings_028(frame: bytes | None) -> SettingsData | None:
-    """Decode an ISC-028BW settings frame. Read only: not used as a base for writes."""
+    """Decode an ISC-028BW settings frame."""
     if not frame or len(frame) != SETTINGS_028_LEN or not _crc_ok(frame):
         return None
     alarms = struct.unpack_from("<4H", frame, 11)
@@ -209,3 +211,18 @@ def decode_settings_028(frame: bytes | None) -> SettingsData | None:
         raw=frame,
         alarms_f=[None if raw >= TARGET_OFF else _temp(raw) for raw in alarms],
     )
+
+
+def encode_settings_028(
+    base: bytes, *, fan_on: bool | None = None, grill_target_f10: int | None = None
+) -> bytes:
+    """Copy of an ISC-028BW settings frame with regulation / pit target changed, fresh CRC."""
+    if decode_settings_028(base) is None:
+        raise ValueError("invalid settings frame")
+    frame = bytearray(base)
+    if fan_on is not None:
+        frame[0] = 1 if fan_on else 0
+    if grill_target_f10 is not None:
+        struct.pack_into("<H", frame, 7, grill_target_f10)
+    struct.pack_into("<H", frame, SETTINGS_028_LEN - 2, crc16_modbus(bytes(frame[:-2])))
+    return bytes(frame)

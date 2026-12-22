@@ -113,6 +113,8 @@ def make(model):
     c.model = co.get_model(model)
     c.data = co.InkbirdState()
     c._wifi = None
+    c._settings_lock = co.asyncio.Lock()
+    c._settings_reported = co.asyncio.Event()
     c._ble = FakeBle()
     c.analyzer = co.CookAnalyzer(co.MEAT_PROBES)
     c._store = co.Store()
@@ -199,23 +201,87 @@ def test_028_no_probe_and_bad_frames():
     assert c.data.settings_raw is None and c.data.grill_target_f is None
 
 
-def test_028_never_writes():
+# Real frame with regulation on, pit 110 °C, probe 1 target 70 °C
+SETTINGS_028_ON = (
+    "AQAAAAAAAPwIWBYsBgwXDBcMF0ABWBYAAAAAAAAAAAAAAAUFBQUFAAAAAAAA/wAAAAAAAP8AAAAAAAD/"
+    "AAAAAAAA/wAAAAAAAP8AAAAAAAEBQAAASSYHKAH5bhM="
+)
+
+
+class FakeWifi028:
+    """Controller stand-in: reports settings back unless told not to."""
+
+    available = True
+
+    def __init__(self, c, echo=True):
+        self.c, self.echo, self.sent = c, echo, []
+
+    def send_dps(self, dps):
+        self.sent.append(co.base64.b64decode(dps["102"]))
+        if self.echo:
+            asyncio.get_running_loop().call_soon(self.c._apply_dps, dict(dps))
+
+
+def _fails(coro):
+    try:
+        asyncio.run(coro)
+    except co.HomeAssistantError:
+        return True
+    return False
+
+
+def test_028_writes_change_only_the_wanted_bytes():
     c = make("isc028bw")
-    sent = []
-    c._wifi = types.SimpleNamespace(available=True, send_dps=sent.append)
-    c._apply_dps({"102": SETTINGS_028})
-    assert c.can_write_settings is False
-    for write in (
-        lambda: c.async_write_settings(fan_on=True),
-        lambda: c.async_set_pit_target(110),
-        lambda: c.async_write_device_alarm(0, 70),
-    ):
-        try:
-            asyncio.run(write())
-        except co.HomeAssistantError:
-            continue
-        raise AssertionError("a write to the ISC-028BW must be refused")
-    assert not sent and not c._ble.writes
+    c._wifi = FakeWifi028(c)
+    c._apply_dps({"102": SETTINGS_028_ON})
+    assert c.data.fan_on is True and round(c.data.grill_target_c) == 110
+    base = co.base64.b64decode(SETTINGS_028_ON)
+
+    async def run():
+        sent = c._wifi.sent
+        await c.async_set_pit_target(121)
+        assert {i for i in range(90) if sent[0][i] != base[i]} <= {7, 8}
+        assert round(c.data.grill_target_c) == 121
+        await c.async_write_settings(fan_on=False)
+        assert {i for i in range(90) if sent[1][i] != sent[0][i]} == {0}
+        assert c.data.fan_on is False and round(c.data.grill_target_c) == 121
+        await c.async_write_settings(fan_on=False)  # already off: nothing sent
+        assert len(sent) == 2
+
+    asyncio.run(run())
+    assert _fails(c.async_write_device_alarm(0, 70)) and len(c._wifi.sent) == 2
+
+
+def test_028_two_writes_at_once_keep_both_changes():
+    c = make("isc028bw")
+    c._wifi = FakeWifi028(c)
+    c._apply_dps({"102": SETTINGS_028_ON})
+
+    async def both():
+        await asyncio.gather(c.async_set_pit_target(121), c.async_write_settings(fan_on=False))
+
+    asyncio.run(both())
+    assert c.data.fan_on is False and round(c.data.grill_target_c) == 121
+
+
+def test_028_unconfirmed_write_is_an_error(monkeypatch):
+    monkeypatch.setattr(co, "CONFIRM_TIMEOUT", 0.05)
+    c = make("isc028bw")
+    c._wifi = FakeWifi028(c, echo=False)
+    c._apply_dps({"102": SETTINGS_028_ON})
+    assert _fails(c.async_write_settings(fan_on=False))
+    assert c.data.fan_on is None and c.can_write_settings is False  # not shown as off
+
+
+def test_028_needs_fresh_settings():
+    c = make("isc028bw")
+    c._wifi = FakeWifi028(c)
+    assert c.can_write_settings is False and _fails(c.async_set_pit_target(110))
+    c._apply_dps({"102": SETTINGS_028_ON})
+    assert c.can_write_settings is True
+    c._apply_wifi(False)  # link lost: the frame may be outdated when it is back
+    assert c.can_write_settings is False and c.data.grill_target_f is None
+    assert _fails(c.async_write_settings(fan_on=True)) and not c._wifi.sent
 
 
 def test_029_still_uses_its_frames():

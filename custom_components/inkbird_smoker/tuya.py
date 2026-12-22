@@ -277,6 +277,9 @@ class TuyaLink:
             self._stop.wait(RECONNECT_DELAY)
 
     def _session(self) -> None:
+        # a command queued while the link dropped must not reach the controller later
+        while not self._commands.empty():
+            self._commands.get_nowait()
         dev = tinytuya.Device(self._device_id, self._host, self._local_key, version=self._version)
         dev.set_socketPersistent(True)
         dev.set_socketTimeout(1)

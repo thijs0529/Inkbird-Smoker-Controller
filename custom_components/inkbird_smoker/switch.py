@@ -27,8 +27,9 @@ async def async_setup_entry(
         PitMonitoringSwitch(rt),
         LiveActivitySwitch(rt),
     ]
-    if not rt.coordinator.model.read_only:
-        # it must not look active on a controller we can't switch off
+    if not rt.coordinator.model.short_frames:
+        # ISC-028BW: regulation can be unknown / not switchable there, so this must not look
+        # like it guards the cook
         entities.append(StopWhenDoneSwitch(rt))
     if not rt.coordinator.has_fan_mode:
         # models without a fixed fan speed: automatic regulation on/off

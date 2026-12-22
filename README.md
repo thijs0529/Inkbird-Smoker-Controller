@@ -71,7 +71,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 | | Model | Connection | Probes | Status |
 |---|---|---|---|---|
 | 🟢 | **ISC-029BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 2 wired + 2 wireless | ✅ tested |
-| 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi readings tested on one unit, read only |
+| 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi tested on one unit |
 | 🟡 | **ISC-027BW** | 🔵 Bluetooth (📶 Wi-Fi not yet) | pit + 3 | 🧪 protocol by [777Timo](https://github.com/777Timo/inkbird-ble-ha) |
 | 🟡 | **ISC-007BW** | 🔵 Bluetooth + 📶 Wi-Fi (Wi-Fi untested) | pit + 2 | 🧪 protocol from the [HA forum](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855) |
 
@@ -197,10 +197,11 @@ Same steps as the **ISC-029BW**: pair in Smart Life / Tuya Smart, add the integr
 pick **ISC-028BW** and choose *Smart Life app login*, *Tuya IoT project*, *Manual* or
 *Bluetooth only*.
 
-**Read only for now:** temperatures and fan output, plus the pit target and regulation once the
-controller has sent its settings. It only does that when a setting changes, so after a restart
-the pit target is unknown until you change it once on the controller or in the app. Changing
-settings from Home Assistant is off until the whole settings frame is confirmed.
+The controller only sends its settings when one changes. After a restart or a lost connection
+the pit target and regulation are unknown, and can't be changed from Home Assistant, until you
+change a setting once on the controller or in the app. A change from Home Assistant only counts
+once the controller reports it back; otherwise you get an error. Probe targets on the
+controller itself can't be changed from Home Assistant, and there is no *Regulation off when done*.
 
 No wireless probes, so no battery / charger entities.
 
@@ -398,7 +399,7 @@ Captured over Wi-Fi and checked on one unit. Same encoding as the ISC-029BW, sho
 | Frame | Where | Content |
 |---|---|---|
 | Live (11 B, no CRC) | DP 101 | pit + 4× probe · [10] fan % |
-| Settings (92 B, CRC [90–91]) | DP 102, only on change | [0] regulation · [7–8] pit target · [9–10] pit high limit · [11–18] probe 1–4 target (5900 = off). Pit target confirmed; the other positions are derived from the ISC-029BW |
+| Settings (92 B, CRC [90–91]) | DP 102, only on change | [0] regulation · [7–8] pit target · [9–10] pit high limit · [11–18] probe 1–4 target (5900 = off). Regulation, pit target and probe 1 target confirmed; the rest is derived from the ISC-029BW |
 
 </details>
 
@@ -543,8 +544,9 @@ Checked against the [Home Assistant integration quality scale](https://developer
 - [x] ISC-029BW: probe target in the controller — it beeps (probe 1 and 2 confirmed)
 - [ ] ISC-029BW: make the probe flash on the display too, and see the button press on the controller
 - [ ] ISC-029BW: full control over Bluetooth only
-- [x] ISC-028BW: temperatures, fan output and pit target over Wi-Fi (read only)
-- [ ] ISC-028BW: confirm regulation and probe targets, then allow changing settings
+- [x] ISC-028BW: temperatures, fan output and pit target over Wi-Fi
+- [x] ISC-028BW: change the pit target and regulation over Wi-Fi
+- [ ] ISC-028BW: probe targets in the controller
 - [ ] Confirm ISC-007BW with diagnostics from owners
 - [ ] Wi-Fi for the ISC-027BW (Tuya-based too) — needs a data log from an owner
 - [ ] Confirm ISC-007BW over Wi-Fi and its fixed fan speed on real hardware
