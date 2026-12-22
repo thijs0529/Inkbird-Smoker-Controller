@@ -3,6 +3,17 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.19.0
+- 🆕 **ISC-028BW works over Wi-Fi**: its own shorter frames are now read, so pit and probe 1–4
+  temperatures and fan output show up. Pit target and automatic regulation can be set from
+  Home Assistant and only count once the controller reports them back. Detected by its Tuya
+  product id. Thanks to @tsoome for capturing the frames and testing on a real unit (#2)
+  - pit target and regulation stay unknown after a restart until a setting changes once on
+    the controller or in the app (the controller only reports them on a change)
+  - not yet: probe targets in the controller, Regulation off when done, Bluetooth
+- 🛡️ All Wi-Fi models: commands still waiting when the connection drops are discarded instead
+  of being sent later, so an old command can't undo a newer change
+
 ## 3.18.2
 - 🐛 The new **Regulation off when done** switch from 3.18.0 was not added to the device
 
