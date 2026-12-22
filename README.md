@@ -72,7 +72,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 | | Model | Connection | Probes | Status |
 |---|---|---|---|---|
 | 🟢 | **ISC-029BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 2 wired + 2 wireless | ✅ tested |
-| 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi tested on one unit |
+| 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi tested on one unit by [tsoome](https://github.com/tsoome) |
 | 🟡 | **ISC-027BW** | 🔵 Bluetooth (📶 Wi-Fi not yet) | pit + 3 | 🧪 protocol by [777Timo](https://github.com/777Timo/inkbird-ble-ha) |
 | 🟡 | **ISC-007BW** | 🔵 Bluetooth + 📶 Wi-Fi (Wi-Fi untested) | pit + 2 | 🧪 protocol from the [HA forum](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855) |
 
@@ -80,7 +80,7 @@ All models have Bluetooth **and** Wi-Fi. ISC-027BW: only Bluetooth is supported 
 ISC-007BW: Wi-Fi is new and **untested on real hardware** — it is built on the data points
 published by [tuya-local](https://github.com/make-all/tuya-local).
 
-🧪 = works on paper, not yet confirmed on hardware. Own one? Open an
+🧪 = works on paper or tested on one unit, not yet confirmed in full cooks. Own one? Open a
 [test report](https://github.com/thijs0529/Inkbird-Smoker-Controller/issues/new/choose) with the **diagnostics** file.
 
 💬 Questions and experiences: [Home Assistant forum topic](https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013)
@@ -347,8 +347,8 @@ Pulled pork: 110 / 95
 | Live Activity | Switch | all (with a Live Activity phone set) — off by hand = paused until you switch it on |
 | Pit monitoring · Pit margin | Switch · Number | all — alert when the pit drifts more than the margin from its target |
 | Alerts · Stop alarm | Switch · Button | all |
-| Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off |
-| Regulation off when done | Switch | all — fan stops once every probe reached its target |
+| Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: probe 1–2 confirmed, 3–4 assumed) |
+| Regulation off when done | Switch | all except 028 — fan stops once every probe reached its target |
 | Fixed fan speed (no regulation) | Number | 007 over Wi-Fi — sets *Fan mode* to fixed (🧪 untested) |
 | Anti-overshoot (experimental) | Switch + Sensor | 027 |
 | Probe 3/4 battery · in charger | Sensor · Binary sensor | 029 |
@@ -543,11 +543,14 @@ Checked against the [Home Assistant integration quality scale](https://developer
 ## 🗺️ Roadmap
 
 - [x] ISC-029BW: probe target in the controller — it beeps (probe 1 and 2 confirmed)
-- [ ] ISC-029BW: make the probe flash on the display too, and see the button press on the controller
+- [ ] ISC-029BW: confirm the controller alarm for the wireless probes 3 and 4
+- [ ] ISC-029BW: make the probe flash on the display too
+- [ ] ISC-029BW: stop all alerts everywhere with the button on the controller (check the Wi-Fi data points)
 - [ ] ISC-029BW: full control over Bluetooth only
 - [x] ISC-028BW: temperatures, fan output and pit target over Wi-Fi
 - [x] ISC-028BW: change the pit target and regulation over Wi-Fi
-- [ ] ISC-028BW: probe targets in the controller
+- [ ] ISC-028BW: probe targets in the controller (armed flag probably at byte 81)
+- [ ] ISC-028BW: Regulation off when done, Bluetooth, and a full cook on real hardware
 - [ ] Confirm ISC-007BW with diagnostics from owners
 - [ ] Wi-Fi for the ISC-027BW (Tuya-based too) — needs a data log from an owner
 - [ ] Confirm ISC-007BW over Wi-Fi and its fixed fan speed on real hardware
@@ -558,6 +561,9 @@ Checked against the [Home Assistant integration quality scale](https://developer
 
 ## 🙏 Credits
 
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Raw frames or diagnostics from a model in an issue help just as much as code.
+
+- ISC-028BW frames, pit target and regulation — [tsoome](https://github.com/tsoome) (#2)
 - ISC-027BW protocol — [777Timo/inkbird-ble-ha](https://github.com/777Timo/inkbird-ble-ha) (MIT)
 - ISC-007BW protocol — [Home Assistant community](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855)
 - ISC-007BW Wi-Fi data points — [tuya-local](https://github.com/make-all/tuya-local) device profile (MIT)
