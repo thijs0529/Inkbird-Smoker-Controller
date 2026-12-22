@@ -14,6 +14,7 @@
   <a href="https://github.com/thijs0529/Inkbird-Smoker-Controller/releases"><img src="https://img.shields.io/github/v/release/thijs0529/Inkbird-Smoker-Controller" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"></a>
   <a href="https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013"><img src="https://img.shields.io/badge/Forum-Home%20Assistant-41BDF5.svg" alt="Forum"></a>
+  <a href="https://thijs0529.github.io/Inkbird-Smoker-Controller/"><img src="https://img.shields.io/badge/Website-GitHub%20Pages-c4471f.svg" alt="Website"></a>
 </p>
 
 > **Unofficial** — not affiliated with or endorsed by Inkbird.
