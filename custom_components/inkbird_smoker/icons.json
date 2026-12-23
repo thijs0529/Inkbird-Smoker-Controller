@@ -58,6 +58,12 @@
         "state": {
           "off": "mdi:access-point"
         }
+      },
+      "controller_beeping": {
+        "default": "mdi:volume-off",
+        "state": {
+          "on": "mdi:bell-ring"
+        }
       }
     },
     "number": {

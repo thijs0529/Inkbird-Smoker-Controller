@@ -3,6 +3,15 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.20.0
+- 🔕 **ISC-029BW: the button on the controller stops every alert.** Pressing it while the
+  controller beeps now also stops the alarm in Home Assistant, on phones and on other devices
+  that listen to `inkbird_smoker_alarm_stopped` (a Toon, a speaker). Found on a real unit:
+  DP 103 bit `0x0008` is set while the controller beeps. A beep that ends because the probe
+  cooled below its target is not taken as the button. Needs Wi-Fi.
+- 🔔 New binary sensor **Controller beeping** (ISC-029BW over Wi-Fi)
+- ✅ Controller alarm confirmed for wireless probe 3 on the ISC-029BW
+
 ## 3.19.0
 - 🆕 **ISC-028BW works over Wi-Fi**: its own shorter frames are now read, so pit and probe 1–4
   temperatures and fan output show up. Pit target and automatic regulation can be set from

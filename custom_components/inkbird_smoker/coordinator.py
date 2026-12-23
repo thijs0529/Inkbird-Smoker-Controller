@@ -24,6 +24,7 @@ from . import dps007, frames
 from .analysis import CookAnalyzer
 from .ble import InkbirdBle
 from .const import (
+    BEEPING_BIT,
     CONF_BLE_ADDRESS,
     CONF_DEVICE_ID,
     CONF_LOCAL_KEY,
@@ -77,6 +78,7 @@ class InkbirdState:
     probe_docked: list[bool | None] = field(default_factory=lambda: [None, None])
     # probe alarms stored in the controller itself (ISC-027BW / ISC-007BW), °C per meat probe
     device_alarms_c: list[float | None] = field(default_factory=lambda: [None] * MEAT_PROBES)
+    controller_beeping: bool = False  # the controller itself beeps now (ISC-029BW, DP 103)
     # last raw frames per characteristic (base for writes on ISC-027BW / ISC-007BW)
     ble_raw: dict[str, bytes] = field(default_factory=dict)
     settings_raw: bytes | None = None
@@ -574,8 +576,10 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             return
         if DP_LIVE in dps:
             self._apply_live(self._decode_live(_b64(str(dps[DP_LIVE]))))
-        if isinstance(dps.get(DP_STATE), int) and dps[DP_STATE] & GRILL_UNPLUGGED_BIT:
-            state.probes_f[0] = None
+        if isinstance(dps.get(DP_STATE), int):
+            if dps[DP_STATE] & GRILL_UNPLUGGED_BIT:
+                state.probes_f[0] = None
+            self._apply_beeping(bool(dps[DP_STATE] & BEEPING_BIT))
         if DP_SETTINGS in dps:
             self._apply_settings(self._decode_settings(_b64(str(dps[DP_SETTINGS]))))
             if self.model.short_frames:
@@ -583,6 +587,29 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if DP_LIVE in dps or DP_STATE in dps:
             self._analyze()
         self.async_set_updated_data(state)
+
+    @callback
+    def _apply_beeping(self, beeping: bool) -> None:
+        """Follow the controller's own alarm; its button stops it while the probe is still done.
+
+        The beep also ends when the probe drops below the target or when Home Assistant clears
+        the target; only a stop while an armed probe is still at its target counts as the button.
+        """
+        was = self.data.controller_beeping
+        self.data.controller_beeping = beeping
+        if not was or beeping:
+            return
+        still_done = any(
+            target is not None
+            and (temp := self.data.probe_c(i + 1)) is not None
+            and temp >= target - 0.5
+            for i, target in enumerate(self.data.device_alarms_c)
+        )
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        alerts = getattr(runtime, "alerts", None)
+        if still_done and alerts is not None:
+            _LOGGER.debug("Alarm stopped with the button on the controller")
+            alerts.stop_alarms()
 
     @callback
     def _auth_failed(self) -> None:

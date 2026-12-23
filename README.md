@@ -51,7 +51,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 🍖 **Presets** — pit + core target in one tap
 - 📱 **Live Activity** (iOS) / **Live Update** (Android) on the lock screen — quiet updates, preset name as title, ends by itself when the cook is done
 - 🔋 **Wireless probes** — battery and *in charger* (ISC-029BW)
-- 📟 **The controller beeps by itself** — probe targets you set in Home Assistant go to the controller too (ISC-029BW, ISC-027BW, ISC-007BW); stopping the alarm in HA silences it
+- 📟 **The controller beeps by itself** — probe targets you set in Home Assistant go to the controller too (ISC-029BW, ISC-027BW, ISC-007BW); stopping the alarm in HA silences it, and the button on the controller stops the alerts in HA (029 over Wi-Fi)
 - 🏁 **Done is done** — one alert per target (no repeats when the meat cools and warms up), optionally regulation off when every probe is done
 - 📉 **Anti-overshoot** 🧪 — HA steers the pit target and learns per cook (ISC-027BW)
 - 📡 **No cloud while cooking** — fully local
@@ -347,7 +347,8 @@ Pulled pork: 110 / 95
 | Live Activity | Switch | all (with a Live Activity phone set) — off by hand = paused until you switch it on |
 | Pit monitoring · Pit margin | Switch · Number | all — alert when the pit drifts more than the margin from its target |
 | Alerts · Stop alarm | Switch · Button | all |
-| Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: probe 1–2 confirmed, 3–4 assumed) |
+| Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: probe 1–3 confirmed, 4 assumed) |
+| Controller beeping | Binary sensor | 029 over Wi-Fi — on while the controller itself beeps |
 | Regulation off when done | Switch | all except 028 — fan stops once every probe reached its target |
 | Fixed fan speed (no regulation) | Number | 007 over Wi-Fi — sets *Fan mode* to fixed (🧪 untested) |
 | Anti-overshoot (experimental) | Switch + Sensor | 027 |
@@ -383,6 +384,7 @@ Temperatures °F × 10, little endian, `6000` = no probe, CRC16/Modbus at the en
 
 | Frame | Where | Content |
 |---|---|---|
+| State | DP 103 | bit flags · `0x0008` controller beeps · `0x0400` pit probe out |
 | Live (27 B) | DP 101 / `FFF2` notify | 5× probe · [10] fan % · [11] regulation · [13–14] pit target · [17/18] battery probe 3/4 · [19/20] in charger |
 | Settings (121 B) | DP 102 / `FFF5` write | [0] regulation · [9–10] armed mask (probe N = bit 5+N) · [11–12] pit target · [15–22] probe 1–4 target (°F×10, 5900 = off) |
 
@@ -543,9 +545,9 @@ Checked against the [Home Assistant integration quality scale](https://developer
 ## 🗺️ Roadmap
 
 - [x] ISC-029BW: probe target in the controller — it beeps (probe 1 and 2 confirmed)
-- [ ] ISC-029BW: confirm the controller alarm for the wireless probes 3 and 4
+- [x] ISC-029BW: controller alarm for wireless probe 3 confirmed
 - [ ] ISC-029BW: make the probe flash on the display too
-- [ ] ISC-029BW: stop all alerts everywhere with the button on the controller (check the Wi-Fi data points)
+- [x] ISC-029BW: the button on the controller stops all alerts everywhere (over Wi-Fi)
 - [ ] ISC-029BW: full control over Bluetooth only
 - [x] ISC-028BW: temperatures, fan output and pit target over Wi-Fi
 - [x] ISC-028BW: change the pit target and regulation over Wi-Fi

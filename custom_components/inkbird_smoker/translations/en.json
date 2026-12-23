@@ -235,6 +235,9 @@
       },
       "probe_docked": {
         "name": "Probe {number} in charger"
+      },
+      "controller_beeping": {
+        "name": "Controller beeping"
       }
     },
     "switch": {

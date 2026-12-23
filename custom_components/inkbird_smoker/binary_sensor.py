@@ -17,6 +17,7 @@ from homeassistant.util import dt as dt_util
 from . import InkbirdConfigEntry, InkbirdRuntime
 from .const import MEAT_PROBES
 from .entity import InkbirdEntity
+from .models import FAMILY_TUYA_FRAMES
 
 PARALLEL_UPDATES = 0  # data comes from the coordinator
 
@@ -33,6 +34,11 @@ async def async_setup_entry(
         [OnlineSensor(rt), LidOpenSensor(rt)]
         + [StallSensor(rt, i) for i in range(meat)]
         + [ProbeDockedSensor(rt, n - 3) for n in model.wireless if n in (3, 4)]
+        + (
+            [ControllerBeepingSensor(rt)]
+            if model.family == FAMILY_TUYA_FRAMES and not model.short_frames
+            else []
+        )
     )
 
 
@@ -107,3 +113,21 @@ class ProbeDockedSensor(InkbirdEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.coordinator.data.probe_docked[self._index]
+
+
+class ControllerBeepingSensor(InkbirdEntity, BinarySensorEntity):
+    """The controller itself beeps (ISC-029BW, reported over Wi-Fi)."""
+
+    _attr_translation_key = "controller_beeping"
+    _attr_device_class = BinarySensorDeviceClass.SOUND
+
+    def __init__(self, rt: InkbirdRuntime) -> None:
+        super().__init__(rt, "controller_beeping")
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.wifi_connected
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.data.controller_beeping

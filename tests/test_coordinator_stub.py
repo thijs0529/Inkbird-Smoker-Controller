@@ -712,3 +712,22 @@ def test_done_alert_once_per_target_and_regulation_off():
     temps[1] = 73.0
     run()
     assert started == ["inkbird_done_1", "inkbird_done_1"]
+
+
+def test_029_button_on_controller_stops_alarms():
+    c = make("isc029bw")
+    stops = []
+    c.config_entry = types.SimpleNamespace(
+        runtime_data=types.SimpleNamespace(
+            alerts=types.SimpleNamespace(stop_alarms=lambda: stops.append(1))
+        )
+    )
+    c.data.device_alarms_c = [None, None, 30.0, None]
+    c.data.probes_f = [None, None, None, 87.0, None]  # probe 3 at 30.6 °C
+    c._apply_beeping(True)
+    c._apply_beeping(False)  # button: probe still at the target
+    assert stops == [1]
+    c._apply_beeping(True)
+    c.data.probes_f[3] = 80.0  # cooled below the target: not the button
+    c._apply_beeping(False)
+    assert stops == [1]
