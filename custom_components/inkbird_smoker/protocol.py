@@ -100,6 +100,11 @@ class LiveData:
 PROBE_TARGETS = 15  # probe 1-4 targets in the settings frame, uint16 F x 10 each
 TARGET_OFF = 5900
 ALARM_ARMED = 9  # uint16 bit mask: probe N armed = bit 5 + N (probe 1 = 0x40, probe 2 = 0x80)
+# What the Inkbird app writes as well, so the probe also FLASHES on the display (found on a real
+# unit, probe 3): a second copy of the target at 25 + 2*i and a mode byte 2 at 115 + i.
+ALARM_COPY = 25
+ALARM_MODE = 115
+ALARM_MODE_DONE = 2
 
 
 @dataclass
@@ -134,6 +139,8 @@ def encode_settings(
         struct.pack_into(
             "<H", frame, PROBE_TARGETS + 2 * index, TARGET_OFF if value is None else value
         )
+        struct.pack_into("<H", frame, ALARM_COPY + 2 * index, 0 if value is None else value)
+        frame[ALARM_MODE + index] = 0 if value is None else ALARM_MODE_DONE
         mask = struct.unpack_from("<H", frame, ALARM_ARMED)[0]
         bit = 1 << (6 + index)
         mask = mask & ~bit if value is None else mask | bit

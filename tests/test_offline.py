@@ -90,3 +90,18 @@ if __name__ == "__main__":
         if n.startswith("test_"):
             f()
             print("ok", n)
+
+
+# ISC-029BW, 23-12-2026: the frame the Inkbird app wrote for a probe 3 alarm at 30 °C (probe
+# beeps AND flashes) and the same controller with that alarm cleared from Home Assistant.
+APP_P3_ALARM = bytes.fromhex(
+    "0000000000000000010001ca0858160c170c175c0302084001000000005c03000000000000000000000000010101000000000000000000080101b2070000080101b2070000080101b2070000080101b2070000080101b207000000000101af1b08102620970b09102620bbe2dc38c1a4010400020002009f61"
+)
+HA_P3_CLEARED = bytes.fromhex(
+    "0000000000000000010000ca0858160c170c170c1702084001000000000000000000000000000000000000010101000000000000000000080101b2070000080101b2070000080101b2070000080101b2070000080101b207000000000101af1b08102620970b09102620bbe2dc38c1a4010400020000009141"
+)
+
+
+def test_029_probe_alarm_matches_the_inkbird_app():
+    assert p.encode_settings(HA_P3_CLEARED, alarms_f10={2: 860}) == APP_P3_ALARM
+    assert p.encode_settings(APP_P3_ALARM, alarms_f10={2: None}) == HA_P3_CLEARED
