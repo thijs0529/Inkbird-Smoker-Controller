@@ -85,6 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: InkbirdConfigEntry) -> b
     coordinator.preset_fn = lambda: runtime.preset
     runtime.entry = entry
     runtime.alerts = AlertManager(hass, entry, runtime)
+    await runtime.alerts.async_load()
     entry.runtime_data = runtime
 
     _place_device(hass, entry, coordinator)

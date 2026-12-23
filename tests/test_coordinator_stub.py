@@ -683,6 +683,7 @@ def test_done_alert_once_per_target_and_regulation_off():
     )
     m._near_latched, m._done_latched = [False] * 4, [False] * 4
     m._latched_for, m._cook_done = [None] * 4, False
+    m._done_store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn())
     m._stalled = [False] * 4
     m._done_tasks = [None] * 4
     started = []
@@ -706,6 +707,11 @@ def test_done_alert_once_per_target_and_regulation_off():
     temps[1] = 65.0  # cools below the target ...
     run()
     temps[1] = 71.0  # ... and above again: no second alarm for the same target
+    run()
+    assert started == ["inkbird_done_1"]
+    temps[1] = None  # back in the charger / unplugged ...
+    run()
+    temps[1] = 71.0  # ... and out again: still done
     run()
     assert started == ["inkbird_done_1"]
     m.runtime.probe_targets[0] = 72.0  # a new target: may alert again

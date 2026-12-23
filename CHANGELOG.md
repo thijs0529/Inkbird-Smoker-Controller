@@ -3,6 +3,11 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.20.1
+- 🏁 **A finished probe stays finished** until you change its target: putting a wireless probe
+  back in its charger (or unplugging a probe) and taking it out again no longer gives a new
+  "done" alert, and this is now kept over a Home Assistant restart too
+
 ## 3.20.0
 - 🔕 **ISC-029BW: the button on the controller stops every alert.** Pressing it while the
   controller beeps now also stops the alarm in Home Assistant, on phones and on other devices

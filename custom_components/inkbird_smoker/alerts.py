@@ -27,6 +27,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -90,6 +91,8 @@ class AlertManager:
         self._done_latched = [False] * MEAT_PROBES
         # the target an alert was given for: no new alerts until the target changes
         self._latched_for: list[float | None] = [None] * MEAT_PROBES
+        # kept over restarts: a finished probe stays finished until its target changes
+        self._done_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.done")
         self._cook_done = False
         self._stalled = [False] * MEAT_PROBES
         self._done_tasks: list[asyncio.Task | None] = [None] * MEAT_PROBES
@@ -134,6 +137,21 @@ class AlertManager:
 
     # --- lifecycle --------------------------------------------------------
     @callback
+    async def async_load(self) -> None:
+        """Restore which probes were already done, and for which target."""
+        stored = await self._done_store.async_load() or {}
+        for i, target in enumerate((stored.get("done_for") or [])[:MEAT_PROBES]):
+            if target is not None:
+                self._latched_for[i] = float(target)
+                self._done_latched[i] = self._near_latched[i] = True
+
+    @callback
+    def _save_done(self) -> None:
+        done_for = [
+            self._latched_for[i] if self._done_latched[i] else None for i in range(MEAT_PROBES)
+        ]
+        self._done_store.async_delay_save(lambda: {"done_for": done_for}, 2)
+
     def start(self) -> None:
         coord = self.runtime.coordinator
         self._unsubs.append(coord.async_add_listener(self._evaluate))
@@ -260,10 +278,14 @@ class AlertManager:
         for i in range(MEAT_PROBES):
             temp = data.probe_c(i + 1)
             target = rt.probe_targets[i]
-            if temp is None or target is None or target != self._latched_for[i]:
-                # probe out, no target or a new target: alerts may come again
+            if target is not None and target != self._latched_for[i]:
+                # a new target: alerts may come again. A probe that is unplugged or
+                # back in its charger keeps its state, so taking it out again is not "done".
+                was_done = self._done_latched[i]
                 self._near_latched[i] = self._done_latched[i] = False
                 self._latched_for[i] = target
+                if was_done:
+                    self._save_done()
             if temp is None or target is None:
                 continue
             if not self._near_latched[i] and target - offset <= temp < target:
@@ -279,6 +301,7 @@ class AlertManager:
                 )
             if not self._done_latched[i] and temp >= target:
                 self._done_latched[i] = self._near_latched[i] = True
+                self._save_done()
                 task = self._done_tasks[i]
                 if self.kind_enabled("done") and (task is None or task.done()):
                     self._done_tasks[i] = self.entry.async_create_background_task(
