@@ -579,7 +579,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if isinstance(dps.get(DP_STATE), int):
             if dps[DP_STATE] & GRILL_UNPLUGGED_BIT:
                 state.probes_f[0] = None
-            self._apply_beeping(bool(dps[DP_STATE] & BEEPING_BIT))
+            if not state.ble_connected:  # Bluetooth reports the same, faster
+                self._apply_beeping(bool(dps[DP_STATE] & BEEPING_BIT))
         if DP_SETTINGS in dps:
             self._apply_settings(self._decode_settings(_b64(str(dps[DP_SETTINGS]))))
             if self.model.short_frames:
@@ -651,6 +652,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
                     return
                 state.raw_ble_live = frame
                 self._apply_live(live)
+                if live.state is not None and not self.model.short_frames:
+                    self._apply_beeping(bool(live.state & BEEPING_BIT))
                 self._analyze()
             elif short == "fff5":
                 self._apply_settings(self._decode_settings(frame))

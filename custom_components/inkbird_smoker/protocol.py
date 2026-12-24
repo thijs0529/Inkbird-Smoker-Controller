@@ -95,6 +95,8 @@ class LiveData:
     probe_battery: list[int | None] = field(default_factory=lambda: [None, None])
     # Wireless probes 3 and 4 in the controller's charger (bytes 19 and 20 == 1)
     probe_docked: list[bool | None] = field(default_factory=lambda: [None, None])
+    # Same bit flags as DP 103 (bytes 21-22): 1 << N while the controller beeps for probe N
+    state: int | None = None
 
 
 PROBE_TARGETS = 15  # probe 1-4 targets in the settings frame, uint16 F x 10 each
@@ -171,6 +173,7 @@ def decode_live_bytes(frame: bytes | None) -> LiveData | None:
         raw=frame,
         probe_battery=battery,
         probe_docked=docked,
+        state=struct.unpack_from("<H", frame, 21)[0],
     )
 
 

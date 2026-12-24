@@ -105,3 +105,13 @@ HA_P3_CLEARED = bytes.fromhex(
 def test_029_probe_alarm_matches_the_inkbird_app():
     assert p.encode_settings(HA_P3_CLEARED, alarms_f10={2: 860}) == APP_P3_ALARM
     assert p.encode_settings(APP_P3_ALARM, alarms_f10={2: None}) == HA_P3_CLEARED
+
+
+def test_029_live_frame_carries_the_state_flags():
+    # Wi-Fi DP 101 on 23-12-2026: bytes 21-22 hold the same flags as DP 103 (0x1C00 then)
+    live = p.decode_live("cBdwF3AXxAJwF/8AAMoIAQBkAAAAABwAANO1")
+    assert live is not None and live.state == 0x1C00
+    live = p.decode_live_bytes(
+        bytes.fromhex("e8028003d802af02b702000000ca080101646400000000000042a0")
+    )
+    assert live is not None and live.state == 0
