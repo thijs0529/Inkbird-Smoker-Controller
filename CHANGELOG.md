@@ -4,7 +4,7 @@ All notable changes. Versions follow [semantic versioning](https://semver.org); 
 and settings are kept across updates (see README → Updates).
 
 ## 3.21.0
-All tested on a real ISC-029BW with all four probes.
+All tested on a real ISC-029BW with all four probes, including *Regulation off when done*.
 - ✨ **The probe flashes on the controller's display**, like with the Inkbird app: a probe target
   from Home Assistant is now written exactly the way the app writes it (a second copy of the
   target and a mode byte), so the controller beeps *and* flashes
@@ -15,6 +15,9 @@ All tested on a real ISC-029BW with all four probes.
   as the button (that silenced Home Assistant by mistake)
 - ⏳ **"Almost done" only on the way up**: no more "almost done" while the meat cools after a cook,
   or right after you set a new target just above the current temperature
+- 🐛 **Regulation stayed on after "done"**: Wi-Fi and Bluetooth both report the settings, not always
+  in order. An older report right after a change was used as the base of the next write and
+  switched regulation back on. Older reports are now ignored for a moment, and writes go one at a time
 - 🔋 **Wireless probes in the charger**: a probe in the charger goes to sleep and stops sending.
   No reading from a wireless probe now means *in charger*, and its battery shows unknown instead
   of 0 %
