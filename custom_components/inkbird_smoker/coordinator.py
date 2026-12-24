@@ -602,7 +602,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         still_done = any(
             target is not None
             and (temp := self.data.probe_c(i + 1)) is not None
-            and temp >= target - 0.5
+            and temp >= target  # the beep also ends by itself when the probe dips below
             for i, target in enumerate(self.data.device_alarms_c)
         )
         runtime = getattr(self.config_entry, "runtime_data", None)

@@ -69,7 +69,9 @@ DP_SETTINGS = "102"  # base64, 121 bytes: settings incl. fan switch + grill targ
 DP_STATE = "103"  # int, bit flags
 DP_ALL = [DP_LIVE, DP_SETTINGS, DP_STATE, "109", "110", "113"]
 GRILL_UNPLUGGED_BIT = 0x0400  # DP 103 bit set while the pit probe (slot 1) is out
-BEEPING_BIT = 0x0008  # DP 103 bit set while the controller itself beeps (ISC-029BW)
+# DP 103: one bit per probe while the controller itself beeps for it (ISC-029BW).
+# Seen on a real unit: probe 2 = 0x04, probe 3 = 0x08 -> probe N = 1 << N.
+BEEPING_BIT = 0x001E  # probes 1-4
 
 PROBE_COUNT = 5  # slot 1 = pit/grill probe, slots 2-5 = meat probes 1-4
 MEAT_PROBES = 4

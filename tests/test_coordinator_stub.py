@@ -737,3 +737,7 @@ def test_029_button_on_controller_stops_alarms():
     c.data.probes_f[3] = 80.0  # cooled below the target: not the button
     c._apply_beeping(False)
     assert stops == [1]
+    c._apply_beeping(True)
+    c.data.probes_f[3] = 85.9  # 29.9 °C, just under the target: not the button either
+    c._apply_beeping(False)
+    assert stops == [1]
