@@ -683,6 +683,7 @@ def test_done_alert_once_per_target_and_regulation_off():
     )
     m._near_latched, m._done_latched = [False] * 4, [False] * 4
     m._latched_for, m._cook_done = [None] * 4, False
+    m._near_armed = [False] * 4
     m._done_store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn())
     m._stalled = [False] * 4
     m._done_tasks = [None] * 4
@@ -718,6 +719,16 @@ def test_done_alert_once_per_target_and_regulation_off():
     temps[1] = 73.0
     run()
     assert started == ["inkbird_done_1", "inkbird_done_1"]
+    fired = []
+    m._fire = lambda *a, **k: fired.append(k.get("kind"))
+    m.runtime.probe_targets[0] = 75.0  # new target close above the current 73 °C ...
+    run()
+    assert "near_done" not in fired  # ... no "almost done" while it is not coming up
+    temps[1] = 60.0  # cools down below the window ...
+    run()
+    temps[1] = 73.0  # ... and comes up into it: now "almost done"
+    run()
+    assert fired.count("near_done") == 1
 
 
 def test_029_button_on_controller_stops_alarms():

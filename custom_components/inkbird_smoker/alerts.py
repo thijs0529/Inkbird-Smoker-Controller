@@ -91,6 +91,9 @@ class AlertManager:
         self._done_latched = [False] * MEAT_PROBES
         # the target an alert was given for: no new alerts until the target changes
         self._latched_for: list[float | None] = [None] * MEAT_PROBES
+        # "almost done" only when the probe comes into the window from below, not while it
+        # cools down after a cook or when a new target is set close to the current temperature
+        self._near_armed = [False] * MEAT_PROBES
         # kept over restarts: a finished probe stays finished until its target changes
         self._done_store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.done")
         self._cook_done = False
@@ -283,12 +286,19 @@ class AlertManager:
                 # back in its charger keeps its state, so taking it out again is not "done".
                 was_done = self._done_latched[i]
                 self._near_latched[i] = self._done_latched[i] = False
+                self._near_armed[i] = False
                 self._latched_for[i] = target
                 if was_done:
                     self._save_done()
             if temp is None or target is None:
                 continue
-            if not self._near_latched[i] and target - offset <= temp < target:
+            if temp < target - offset:
+                self._near_armed[i] = True
+            if (
+                self._near_armed[i]
+                and not self._near_latched[i]
+                and target - offset <= temp < target
+            ):
                 self._near_latched[i] = True
                 eta = rt.coordinator.analyzer.probes[i].eta
                 self._fire(
