@@ -163,10 +163,18 @@ def decode_live_bytes(frame: bytes | None) -> LiveData | None:
     temps = struct.unpack_from("<5H", frame, 0)
     target = struct.unpack_from("<H", frame, 13)[0]
     fan_pct = frame[10]
-    battery = [b if b <= 100 else None for b in (frame[17], frame[18])]
-    docked = [frame[19] == 1, frame[20] == 1]
+    probes = [_temp(t) for t in temps]
+    # A wireless probe in the charger stops sending (it goes to sleep after a while): no
+    # temperature and battery 0. Out of the charger it always sends, so no reading = in the
+    # charger. Bytes 19/20 were 1 in early captures but stay 0 on newer firmware.
+    battery: list[int | None] = []
+    docked: list[bool | None] = []
+    for slot, (bat, flag) in enumerate(((frame[17], frame[19]), (frame[18], frame[20]))):
+        asleep = probes[3 + slot] is None
+        battery.append(None if bat > 100 or (asleep and bat == 0) else bat)
+        docked.append(flag == 1 or asleep)
     return LiveData(
-        probes_f=[_temp(t) for t in temps],
+        probes_f=probes,
         grill_target_f=_temp(target),
         fan_pct=fan_pct if fan_pct <= 100 else None,
         fan_on=frame[11] == 1,

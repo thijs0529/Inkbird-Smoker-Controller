@@ -115,3 +115,10 @@ def test_029_live_frame_carries_the_state_flags():
         bytes.fromhex("e8028003d802af02b702000000ca080101646400000000000042a0")
     )
     assert live is not None and live.state == 0
+
+
+def test_029_wireless_probe_in_the_charger():
+    # 23-12-2026: probe 3 out (21.5 °C, 100 %), probe 4 asleep in the charger
+    live = p.decode_live("cBdwF3AXxAJwF/8AAMoIAQBkAAAAABwAANO1")
+    assert live.probe_battery == [100, None]
+    assert live.probe_docked == [False, True]
