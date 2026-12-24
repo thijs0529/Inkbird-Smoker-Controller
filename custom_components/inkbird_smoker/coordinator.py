@@ -123,6 +123,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._store: Store[dict[str, str]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.settings")
         # ISC-028BW: one write at a time, each confirmed by the controller's own report
         self._settings_lock = asyncio.Lock()
+        # ISC-029BW: what we last wrote, and until when an older frame may still come in
+        # (Wi-Fi and Bluetooth both report settings, not always in order)
+        self._written: tuple[bytes, float] | None = None
         self._settings_reported = asyncio.Event()
         self._wifi: TuyaLink | None = None
         if self.model.wifi and entry.data.get(CONF_HOST) and entry.data.get(CONF_LOCAL_KEY):
@@ -315,9 +318,17 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             self.hass.async_create_task(self._cook_store.async_save(self.analyzer.as_dict()))
 
     @callback
-    def _apply_settings(self, settings: SettingsData | None) -> None:
+    def _apply_settings(self, settings: SettingsData | None, *, ours: bool = False) -> None:
         if settings is None:
             return
+        if not ours and self._written is not None:
+            frame, until = self._written
+            if settings.raw == frame or time.monotonic() > until:
+                self._written = None  # the controller has it (or enough time has passed)
+            else:
+                # an older report from before our write: using it as the base of the next
+                # write would undo what we just changed (regulation back on, alarm back)
+                return
         if settings.raw != self.data.settings_raw:
             self._store.async_delay_save(lambda: {"settings": settings.raw.hex()}, 5)
         self.data.settings_raw = settings.raw
@@ -480,28 +491,30 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
                 )
             await self._write_028(fan_on, grill_target_f10)
             return
-        base = self.data.settings_raw
-        if base is None:
-            # The ISC-029BW only accepts a complete settings frame, which it sends
-            # over Wi-Fi (DP 102) or Bluetooth (FFF5). Without it there is nothing to edit.
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="no_settings_wifi" if self._wifi_ready else "no_settings",
+        async with self._settings_lock:  # one write at a time, each on top of the last
+            base = self.data.settings_raw
+            if base is None:
+                # The ISC-029BW only accepts a complete settings frame, which it sends
+                # over Wi-Fi (DP 102) or Bluetooth (FFF5). Without it there is nothing to edit.
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="no_settings_wifi" if self._wifi_ready else "no_settings",
+                )
+            frame = encode_settings(
+                base, fan_on=fan_on, grill_target_f10=grill_target_f10, alarms_f10=alarms_f10
             )
-        frame = encode_settings(
-            base, fan_on=fan_on, grill_target_f10=grill_target_f10, alarms_f10=alarms_f10
-        )
-        if self._wifi and self._wifi.available:
-            self._wifi.send_dps({DP_SETTINGS: base64.b64encode(frame).decode()})
-        elif self._ble.connected:
-            try:
-                await self._ble.async_write("fff5", frame)
-            except Exception as err:
-                raise HomeAssistantError(f"Bluetooth write failed: {err}") from err
-        else:
-            raise HomeAssistantError("The controller is not connected")
-        self._apply_settings(decode_settings_bytes(frame))
-        self.async_set_updated_data(self.data)
+            if self._wifi and self._wifi.available:
+                self._wifi.send_dps({DP_SETTINGS: base64.b64encode(frame).decode()})
+            elif self._ble.connected:
+                try:
+                    await self._ble.async_write("fff5", frame)
+                except Exception as err:
+                    raise HomeAssistantError(f"Bluetooth write failed: {err}") from err
+            else:
+                raise HomeAssistantError("The controller is not connected")
+            self._apply_settings(decode_settings_bytes(frame), ours=True)
+            self._written = (frame, time.monotonic() + 5)
+            self.async_set_updated_data(self.data)
 
     async def _write_028(self, fan_on: bool | None, grill_target_f10: int | None) -> None:
         """ISC-028BW: change regulation / pit target and wait until the controller reports it.

@@ -114,6 +114,7 @@ def make(model):
     c.data = co.InkbirdState()
     c._wifi = None
     c._settings_lock = co.asyncio.Lock()
+    c._written = None
     c._settings_reported = co.asyncio.Event()
     c._ble = FakeBle()
     c.analyzer = co.CookAnalyzer(co.MEAT_PROBES)
@@ -752,3 +753,22 @@ def test_029_button_on_controller_stops_alarms():
     c.data.probes_f[3] = 85.9  # 29.9 °C, just under the target: not the button either
     c._apply_beeping(False)
     assert stops == [1]
+
+
+def test_029_older_settings_report_does_not_undo_a_write():
+    c = make("isc029bw")
+    from inkbird_smoker import protocol as pr
+
+    on = pr.encode_settings(bytes(pr.SETTINGS_LEN), fan_on=True)
+    sent = []
+    c._wifi = types.SimpleNamespace(available=True, send_dps=sent.append)
+    c._apply_settings(pr.decode_settings_bytes(on))
+    asyncio.run(c._write_tuya_frames(fan_on=False))
+    assert sent and c.data.fan_on is False
+    c._apply_settings(pr.decode_settings_bytes(on))  # an older report arrives late
+    assert c.data.fan_on is False
+    off = pr.encode_settings(on, fan_on=False)
+    c._apply_settings(pr.decode_settings_bytes(off))  # the controller confirms
+    assert c._written is None
+    c._apply_settings(pr.decode_settings_bytes(on))  # switched on on the controller itself
+    assert c.data.fan_on is True
