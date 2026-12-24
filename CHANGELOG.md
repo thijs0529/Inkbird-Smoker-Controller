@@ -3,6 +3,23 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.21.0
+All tested on a real ISC-029BW with all four probes.
+- ✨ **The probe flashes on the controller's display**, like with the Inkbird app: a probe target
+  from Home Assistant is now written exactly the way the app writes it (a second copy of the
+  target and a mode byte), so the controller beeps *and* flashes
+- 🔕 **The button on the controller stops every alert over Bluetooth too**, not only over Wi-Fi:
+  the Bluetooth live frame carries the same flags (bytes 21–22). One flag per probe
+  (`1 << N`), so it works for every probe, not only probe 3
+- 🐛 A beep that ends by itself because the probe dips just under its target is no longer taken
+  as the button (that silenced Home Assistant by mistake)
+- ⏳ **"Almost done" only on the way up**: no more "almost done" while the meat cools after a cook,
+  or right after you set a new target just above the current temperature
+- 🔋 **Wireless probes in the charger**: a probe in the charger goes to sleep and stops sending.
+  No reading from a wireless probe now means *in charger*, and its battery shows unknown instead
+  of 0 %
+- 📖 README: why Wi-Fi drops after using the Inkbird app, and how to get it back
+
 ## 3.20.1
 - 🏁 **A finished probe stays finished** until you change its target: putting a wireless probe
   back in its charger (or unplugging a probe) and taking it out again no longer gives a new
