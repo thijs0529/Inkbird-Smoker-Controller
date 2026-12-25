@@ -3,6 +3,19 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.22.0
+Both tested during a real pulled pork cook on a kamado.
+- 🚪 **Regulation pauses while the lid is open.** Opening the lid makes the pit drop, so the
+  controller blew at full speed and kept blowing after the lid was closed. On a kamado the heat
+  stays in the ceramic and only the pit probe has to warm up again, so that gave overshoot. Now
+  regulation pauses as soon as the lid opening is seen and switches back on by itself once the
+  pit has recovered (the same moment pit monitoring carries on, at most 20 minutes). The
+  regulation switch keeps showing *on* (paused). New switch *Pause regulation when the lid
+  opens*, on by default
+- 🐛 **"Regulation off when done" only for a probe that is done now.** A probe that had reached
+  an old target before a restart, and came out of the charger in cold meat, counted as done and
+  switched regulation off at the start of a cook
+
 ## 3.21.0
 All tested on a real ISC-029BW with all four probes, including *Regulation off when done*.
 - ✨ **The probe flashes on the controller's display**, like with the Inkbird app: a probe target

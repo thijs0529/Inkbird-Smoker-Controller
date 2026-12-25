@@ -46,7 +46,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 🔔 **Probe done alerts** — critical on phones, repeats until you tap *Seen*
 - ⏱️ **Time to done** — estimated per probe
 - 🧱 **Stall detection** — alert at start and end (wrap time!)
-- 🚪 **Lid open detection** — no false "pit off target" alerts
+- 🚪 **Lid open detection** — pauses regulation too, so a kamado doesn't overshoot after you close the lid; — no false "pit off target" alerts
 - 📒 **Cook log** — last 20 cooks + summary notification
 - 🍖 **Presets** — pit + core target in one tap
 - 📱 **Live Activity** (iOS) / **Live Update** (Android) on the lock screen — quiet updates, preset name as title, ends by itself when the cook is done
@@ -349,6 +349,7 @@ Pulled pork: 110 / 95
 | Alerts · Stop alarm | Switch · Button | all |
 | Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: all four confirmed) |
 | Controller beeping | Binary sensor | 029 — on while the controller itself beeps |
+| Pause regulation when the lid opens | Switch | regulation models — on by default: no blowing while the lid is open, back on by itself once the pit has recovered |
 | Regulation off when done | Switch | all except 028 — fan stops once every probe reached its target |
 | Fixed fan speed (no regulation) | Number | 007 over Wi-Fi — sets *Fan mode* to fixed (🧪 untested) |
 | Anti-overshoot (experimental) | Switch + Sensor | 027 |
