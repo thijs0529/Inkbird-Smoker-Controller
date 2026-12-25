@@ -31,6 +31,8 @@ async def async_setup_entry(
         # ISC-028BW: regulation can be unknown / not switchable there, so this must not look
         # like it guards the cook
         entities.append(StopWhenDoneSwitch(rt))
+        if not rt.coordinator.has_fan_mode:
+            entities.append(LidPauseSwitch(rt))
     if not rt.coordinator.has_fan_mode:
         # models without a fixed fan speed: automatic regulation on/off
         entities.insert(0, RegulationSwitch(rt))
