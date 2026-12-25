@@ -174,7 +174,7 @@ class AlertManager:
 
     async def _regulation_off(self) -> None:
         try:
-            await self.runtime.coordinator.async_write_settings(fan_on=False)
+            await self.runtime.coordinator.async_set_regulation(False)
         except HomeAssistantError as err:
             _LOGGER.warning("Could not switch regulation off after the cook: %s", err)
 
@@ -324,10 +324,14 @@ class AlertManager:
             for i in range(MEAT_PROBES)
             if rt.probe_targets[i] is not None and data.probe_c(i + 1) is not None
         ]
-        done = bool(active) and all(self._done_latched[i] for i in active)
+        # done = reached its target before AND is at it now: an old "done" (from before a
+        # restart, or a probe just out of the charger in cold meat) never ends a cook
+        done = bool(active) and all(
+            self._done_latched[i] and data.probe_c(i + 1) >= rt.probe_targets[i] for i in active
+        )
         if done and not self._cook_done:
             self._cook_done = True
-            if rt.stop_when_done and data.fan_on:
+            if rt.stop_when_done and (data.fan_on or rt.coordinator.lid_paused):
                 self.hass.async_create_task(self._regulation_off())
         elif not done:
             self._cook_done = False

@@ -258,6 +258,9 @@
       },
       "stop_when_done": {
         "name": "Regulation off when done"
+      },
+      "lid_pause": {
+        "name": "Pause regulation when the lid opens"
       }
     },
     "number": {

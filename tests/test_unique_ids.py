@@ -41,6 +41,7 @@ FROZEN = {
     "live_activity",
     "stop_when_done",
     "controller_beeping",
+    "lid_pause",
 }
 
 

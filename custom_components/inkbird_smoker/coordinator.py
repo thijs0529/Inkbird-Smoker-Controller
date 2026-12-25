@@ -123,6 +123,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._store: Store[dict[str, str]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}.settings")
         # ISC-028BW: one write at a time, each confirmed by the controller's own report
         self._settings_lock = asyncio.Lock()
+        self._lid_paused = False
+        self.lid_pause_enabled = True  # switch "Pause regulation when the lid opens"
         # ISC-029BW: what we last wrote, and until when an older frame may still come in
         # (Wi-Fi and Bluetooth both report settings, not always in order)
         self._written: tuple[bytes, float] | None = None
@@ -236,6 +238,44 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         )
         self._after_analysis(finished)
         self._run_guard()
+        self._run_lid_pause()
+
+    # --- pause regulation while the lid is open --------------------------
+    @property
+    def lid_paused(self) -> bool:
+        """Regulation is on, but paused by us because the lid was opened."""
+        return self._lid_paused
+
+    @callback
+    def _run_lid_pause(self) -> None:
+        """Lid opened: stop blowing until the pit has recovered (same as the pit monitoring).
+
+        A kamado keeps its heat in the ceramic; only the pit probe has to warm up again.
+        Blowing during and after the opening makes it overshoot.
+        """
+        if not self.lid_pause_enabled or not self.can_write_settings:
+            return
+        lid = self.analyzer.lid_open
+        if lid and not self._lid_paused and self.data.fan_on:
+            self._lid_paused = True
+            _LOGGER.debug("Lid opened: regulation paused")
+            self.hass.async_create_task(self._write_fan(False))
+        elif self._lid_paused and not lid:
+            self._lid_paused = False
+            _LOGGER.debug("Lid closed and pit recovered: regulation on again")
+            self.hass.async_create_task(self._write_fan(True))
+
+    async def _write_fan(self, on: bool) -> None:
+        try:
+            await self.async_write_settings(fan_on=on)
+        except HomeAssistantError as err:
+            _LOGGER.debug("Lid pause: regulation not switched %s: %s", "on" if on else "off", err)
+        self.async_update_listeners()
+
+    async def async_set_regulation(self, on: bool) -> None:
+        """Regulation on / off from the user (or a finished cook): ends a lid pause."""
+        self._lid_paused = False
+        await self.async_write_settings(fan_on=on)
 
     # --- anti-overshoot (experimental) -----------------------------------
     @property

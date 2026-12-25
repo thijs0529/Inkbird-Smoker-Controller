@@ -115,6 +115,8 @@ def make(model):
     c._wifi = None
     c._settings_lock = co.asyncio.Lock()
     c._written = None
+    c._lid_paused = False
+    c.lid_pause_enabled = True
     c._settings_reported = co.asyncio.Event()
     c._ble = FakeBle()
     c.analyzer = co.CookAnalyzer(co.MEAT_PROBES)
@@ -680,6 +682,8 @@ def test_done_alert_once_per_target_and_regulation_off():
                 probes=[types.SimpleNamespace(eta=None, stalled=False)] * 4
             ),
             async_write_settings=write_settings,
+            async_set_regulation=lambda on: write_settings(fan_on=on),
+            lid_paused=False,
         ),
     )
     m._near_latched, m._done_latched = [False] * 4, [False] * 4
@@ -703,6 +707,15 @@ def test_done_alert_once_per_target_and_regulation_off():
         while tasks:
             asyncio.run(tasks.pop(0))
 
+    # 25-12-2026: an old "done" (restored after a restart) for a probe that is now cold
+    # must not end the cook and switch regulation off
+    m._done_latched[0], m._latched_for[0] = True, 70.0
+    temps[1] = -1.0
+    run()
+    assert writes == []
+    m._done_latched[0], m._latched_for[0] = False, None
+    temps[1] = 60.0
+    run()
     temps[1] = 71.0
     run()
     assert started == ["inkbird_done_1"] and writes == [{"fan_on": False}]
@@ -772,3 +785,41 @@ def test_029_older_settings_report_does_not_undo_a_write():
     assert c._written is None
     c._apply_settings(pr.decode_settings_bytes(on))  # switched on on the controller itself
     assert c.data.fan_on is True
+
+
+def test_lid_pause_pauses_and_resumes_regulation():
+    c = make("isc029bw")
+    writes = []
+
+    async def write(**kw):
+        writes.append(kw)
+        c.data.fan_on = kw["fan_on"]
+
+    c.async_write_settings = write
+    c.data.settings_raw = bytes(121)
+    c.data.fan_on = True
+    tasks = []
+    c.hass.async_create_task = tasks.append
+    c.async_update_listeners = lambda: None
+
+    def step(lid):
+        c.analyzer.lid_open = lid
+        c._run_lid_pause()
+        while tasks:
+            asyncio.run(tasks.pop(0))
+
+    step(True)  # lid opened: regulation paused, but still "on" for the user
+    assert writes == [{"fan_on": False}] and c.lid_paused
+    step(True)
+    assert len(writes) == 1
+    step(False)  # pit recovered: back on by itself
+    assert writes[-1] == {"fan_on": True} and not c.lid_paused
+    step(True)  # again, and now the user switches it off during the pause
+    asyncio.run(c.async_set_regulation(False))
+    step(False)
+    assert writes[-1] == {"fan_on": False} and not c.lid_paused
+    c.lid_pause_enabled = False  # switched off: nothing happens
+    c.data.fan_on = True
+    n = len(writes)
+    step(True)
+    assert len(writes) == n

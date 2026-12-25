@@ -58,13 +58,22 @@ class RegulationSwitch(InkbirdEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self.coordinator.data.fan_on
+        # paused for the lid still counts as on: it switches back on by itself
+        return True if self.coordinator.lid_paused else self.coordinator.data.fan_on
+
+    @property
+    def icon(self) -> str | None:
+        return "mdi:fan-clock" if self.coordinator.lid_paused else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"paused": self.coordinator.lid_paused}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_write_settings(fan_on=True)
+        await self.coordinator.async_set_regulation(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_write_settings(fan_on=False)
+        await self.coordinator.async_set_regulation(False)
 
 
 class AlertsSwitch(InkbirdEntity, SwitchEntity, RestoreEntity):
@@ -238,4 +247,34 @@ class StopWhenDoneSwitch(InkbirdEntity, SwitchEntity, RestoreEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.runtime.stop_when_done = False
+        self.async_write_ha_state()
+
+
+class LidPauseSwitch(InkbirdEntity, SwitchEntity, RestoreEntity):
+    """Pause regulation while the lid is open, until the pit has recovered."""
+
+    _attr_translation_key = "lid_pause"
+
+    def __init__(self, rt: InkbirdRuntime) -> None:
+        super().__init__(rt, "lid_pause")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_state()) is not None:
+            self.coordinator.lid_pause_enabled = last.state != "off"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.lid_pause_enabled
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.lid_pause_enabled = True
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.lid_pause_enabled = False
         self.async_write_ha_state()

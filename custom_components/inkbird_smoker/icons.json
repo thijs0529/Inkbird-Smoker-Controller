@@ -116,6 +116,12 @@
         "state": {
           "off": "mdi:fan-auto"
         }
+      },
+      "lid_pause": {
+        "default": "mdi:fan-clock",
+        "state": {
+          "off": "mdi:fan"
+        }
       }
     },
     "select": {
