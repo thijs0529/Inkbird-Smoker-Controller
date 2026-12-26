@@ -51,8 +51,6 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 🍖 **Presets** — pit + core target in one tap
 - 📱 **Live Activity** (iOS) / **Live Update** (Android) on the lock screen — quiet updates, preset name as title, ends by itself when the cook is done
 - 🔋 **Wireless probes** — battery and *in charger* (ISC-029BW)
-- 📟 **The controller beeps by itself** — probe targets you set in Home Assistant go to the controller too (ISC-029BW, ISC-027BW, ISC-007BW); the probe beeps and flashes on the display (029), stopping the alarm in HA silences it, and the button on the controller stops the alerts in HA and everywhere else (029, Bluetooth or Wi-Fi)
-- 🏁 **Done is done** — one alert per target (no repeats when the meat cools and warms up), optionally regulation off when every probe is done
 - 📉 **Anti-overshoot** 🧪 — HA steers the pit target and learns per cook (ISC-027BW)
 - 📡 **No cloud while cooking** — fully local
 
