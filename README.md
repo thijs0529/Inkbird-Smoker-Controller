@@ -73,10 +73,10 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 |---|---|---|---|---|
 | 🟢 | **ISC-029BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 2 wired + 2 wireless | ✅ tested |
 | 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi tested on one unit by [tsoome](https://github.com/tsoome) |
-| 🟡 | **ISC-027BW** | 🔵 Bluetooth (📶 Wi-Fi not yet) | pit + 3 | 🧪 protocol by [777Timo](https://github.com/777Timo/inkbird-ble-ha) |
+| 🟡 | **ISC-027BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 3 | 🧪 Bluetooth protocol by [777Timo](https://github.com/777Timo/inkbird-ble-ha), Wi-Fi tested on one unit by [Tberens82](https://github.com/Tberens82) |
 | 🟡 | **ISC-007BW** | 🔵 Bluetooth + 📶 Wi-Fi (Wi-Fi untested) | pit + 2 | 🧪 protocol from the [HA forum](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855) |
 
-All models have Bluetooth **and** Wi-Fi. ISC-027BW: only Bluetooth is supported so far.
+All models have Bluetooth **and** Wi-Fi.
 ISC-007BW: Wi-Fi is new and **untested on real hardware** — it is built on the data points
 published by [tuya-local](https://github.com/make-all/tuya-local).
 
@@ -209,13 +209,16 @@ No wireless probes, so no battery / charger entities.
 </details>
 
 <details>
-<summary><b>🟡 ISC-027BW</b> — Bluetooth (Wi-Fi not supported yet)</summary>
+<summary><b>🟡 ISC-027BW</b> — Bluetooth + Wi-Fi</summary>
 
 <br>
 
 1. **Disconnect the INKBIRD app** (the controller allows one Bluetooth connection).
 2. Add the integration → model **ISC-027BW** (pre-selected when in range, name `S27…`).
-3. Done — no account or key needed.
+3. Done — no account or key needed for Bluetooth.
+4. Optional, for Wi-Fi: **⋮ → Reconfigure** and log in with the Smart Life QR code. Temperatures,
+   pit target and regulation then also work over Wi-Fi; probe alarms on the controller stay
+   Bluetooth only.
 
 📟 Set **Probe N alarm on controller** to let the controller beep by itself (0 = off).
 
@@ -418,6 +421,14 @@ Captured over Wi-Fi and checked on one unit. Same encoding as the ISC-029BW, sho
 | `FFF1` | [0] fan on · [6] speed · CRC [18–19] |
 | `FFF3` | [0–1] pit target · [4–9] alarm probe 1–3 (`FFFE` = off) · CRC [18–19] |
 
+Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/Tberens82):
+
+| DP | Content |
+|---|---|
+| 101 | the `FFF2` frame: 4× probe · fan % |
+| 107 | settings (42 B, also written back): [0] regulation · [6–7] pit target · [34–39] BLE MAC · CRC [40–41] |
+| 108 | bits 8–11: no probe in pit / probe 1–3 |
+
 </details>
 
 <details>
@@ -567,7 +578,7 @@ Checked against the [Home Assistant integration quality scale](https://developer
 - [ ] ISC-028BW: probe targets in the controller (armed flag probably at byte 81)
 - [ ] ISC-028BW: Regulation off when done, Bluetooth, and a full cook on real hardware
 - [ ] Confirm ISC-007BW with diagnostics from owners
-- [ ] Wi-Fi for the ISC-027BW (Tuya-based too) — needs a data log from an owner
+- [x] Wi-Fi for the ISC-027BW — by [Tberens82](https://github.com/Tberens82)
 - [ ] Confirm ISC-007BW over Wi-Fi and its fixed fan speed on real hardware
 - [ ] Fixed (manual) fan speed for the other models
 - [ ] Anti-overshoot: tune on real cooks, then offer it for the other models
@@ -579,6 +590,7 @@ Checked against the [Home Assistant integration quality scale](https://developer
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Raw frames or diagnostics from a model in an issue help just as much as code.
 
 - ISC-028BW frames, pit target and regulation — [tsoome](https://github.com/tsoome) (#2)
+- ISC-027BW Wi-Fi — [Tberens82](https://github.com/Tberens82)
 - ISC-027BW protocol — [777Timo/inkbird-ble-ha](https://github.com/777Timo/inkbird-ble-ha) (MIT)
 - ISC-007BW protocol — [Home Assistant community](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855)
 - ISC-007BW Wi-Fi data points — [tuya-local](https://github.com/make-all/tuya-local) device profile (MIT)

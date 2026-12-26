@@ -5,6 +5,7 @@ replaced by tiny stubs, so the per-model logic can be tested anywhere.
 """
 
 import asyncio
+import base64
 import contextlib
 import pathlib
 import struct
@@ -823,3 +824,34 @@ def test_lid_pause_pauses_and_resumes_regulation():
     n = len(writes)
     step(True)
     assert len(writes) == n
+
+
+# --- ISC-027BW over Wi-Fi (frames from a real unit, contributed by Tberens82) ---
+def _d027():
+    from inkbird_smoker import dps027
+
+    return dps027
+
+
+def test_027wifi_template_is_a_valid_frame():
+    s = _d027().decode_settings(base64.b64encode(_d027().TEMPLATE).decode())
+    assert s is not None and s.fan_on is True
+    assert round(s.pit_target_c, 1) == 140.6
+
+
+def test_027wifi_write_round_trip_keeps_the_rest():
+    value = _d027().encode_settings(_d027().TEMPLATE, fan_on=False, pit_target_c=110)
+    s = _d027().decode_settings(value)
+    assert s is not None and s.fan_on is False and round(s.pit_target_c) == 110
+    assert s.raw[8:40] == _d027().TEMPLATE[8:40]
+
+
+def test_027wifi_bad_crc_is_ignored():
+    raw = bytearray(_d027().TEMPLATE)
+    raw[6] ^= 1
+    assert _d027().decode_settings(base64.b64encode(bytes(raw)).decode()) is None
+
+
+def test_027wifi_missing_probes():
+    assert _d027().missing_probes(0x0E00) == [False, True, True, True]
+    assert _d027().missing_probes("x") is None

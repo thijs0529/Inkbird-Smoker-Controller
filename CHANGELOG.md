@@ -3,6 +3,12 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.23.0
+- 📶 **ISC-027BW over Wi-Fi.** Temperatures (DP 101), probe presence (DP 108), pit target and
+  regulation (DP 107, written back with its CRC) now also work over Wi-Fi, so the controller
+  doesn't have to be in Bluetooth range. Detected by its Tuya product id. Captured and tested on
+  a real unit by Tberens82, in his fork; probe alarms on the controller stay Bluetooth only
+
 ## 3.22.0
 Both tested during a real pulled pork cook on a kamado.
 - 🚪 **Regulation pauses while the lid is open.** Opening the lid makes the pit drop, so the

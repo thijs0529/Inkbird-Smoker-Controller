@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import struct
 from dataclasses import dataclass
 
@@ -82,10 +83,8 @@ def encode_settings(
 def template(ble_address: str | None, fan_on: bool | None) -> bytes:
     payload = bytearray(TEMPLATE)
     if ble_address:
-        try:
+        with contextlib.suppress(ValueError):
             payload[34:40] = bytes.fromhex(ble_address.replace(":", ""))
-        except ValueError:
-            pass
     if fan_on is not None:
         payload[0] = 1 if fan_on else 0
     return bytes(payload)

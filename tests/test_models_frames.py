@@ -40,7 +40,7 @@ def test_profiles():
     assert (
         m["isc029bw"].wifi and m["isc029bw"].wireless == (3, 4) and m["isc029bw"].meat_probes == 4
     )
-    assert not m["isc027bw"].wifi and m["isc027bw"].device_alarms and m["isc027bw"].meat_probes == 3
+    assert m["isc027bw"].wifi and m["isc027bw"].device_alarms and m["isc027bw"].meat_probes == 3
     assert m["isc007bw"].wifi and m["isc007bw"].fixed_fan and m["isc007bw"].meat_probes == 2
     assert models.model_from_tuya_product("s6xz314im2e1glep").key == "isc007bw"
     assert models.model_from_tuya_product("8l5th5vqvszbuvlm").key == "isc028bw"
