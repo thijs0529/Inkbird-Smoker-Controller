@@ -555,19 +555,23 @@ Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/
 
 <br>
 
-- [x] ISC-029BW: probe target in the controller — it beeps (probe 1 and 2 confirmed)
-- [x] ISC-029BW: controller alarm confirmed for all four probes
-- [x] ISC-029BW: the probe flashes on the display, like with the Inkbird app
-- [x] ISC-029BW: the button on the controller stops all alerts everywhere (over Wi-Fi)
-- [ ] ISC-029BW: full control over Bluetooth only
-- [x] ISC-028BW: temperatures, fan output and pit target over Wi-Fi
-- [x] ISC-028BW: change the pit target and regulation over Wi-Fi
-- [ ] ISC-028BW: probe targets in the controller (armed flag probably at byte 81)
-- [ ] ISC-028BW: Regulation off when done, Bluetooth, and a full cook on real hardware
-- [ ] Confirm ISC-007BW with diagnostics from owners
-- [x] Wi-Fi for the ISC-027BW — by [Tberens82](https://github.com/Tberens82)
-- [ ] Confirm ISC-007BW over Wi-Fi and its fixed fan speed on real hardware
-- [ ] Fixed (manual) fan speed for the other models
+**Done**
+
+- [x] ISC-029BW: probe alarms on the controller — beeps and flashes, all four probes
+- [x] ISC-029BW: the button on the controller stops all alerts (Bluetooth and Wi-Fi)
+- [x] ISC-028BW: temperatures, fan output, pit target and regulation over Wi-Fi
+- [x] ISC-027BW: Wi-Fi — by [Tberens82](https://github.com/Tberens82)
+- [x] Pause regulation while the lid is open (no overshoot on a kamado)
+
+**Next**
+
+- [ ] Set pit and probe targets with Siri / HomeKit (being tested)
+- [ ] A reminder during the cook, e.g. spritz or glaze every so often
+- [ ] ISC-029BW: everything over Bluetooth only, without Wi-Fi once
+- [ ] ISC-028BW: probe alarms on the controller, *Regulation off when done*, Bluetooth
+- [ ] ISC-027BW: probe alarms over Wi-Fi
+- [ ] ISC-007BW: confirm Bluetooth, Wi-Fi and fixed fan speed on a real unit
+- [ ] Fixed fan speed for the other models
 - [ ] Anti-overshoot: tune on real cooks, then offer it for the other models
 
 </details>
