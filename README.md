@@ -46,7 +46,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 🔔 **Probe done alerts** — critical on phones, repeats until you tap *Seen*
 - ⏱️ **Time to done** — estimated per probe
 - 🧱 **Stall detection** — alert at start and end (wrap time!)
-- 🚪 **Lid open detection** — pauses regulation too, so a kamado doesn't overshoot after you close the lid; — no false "pit off target" alerts
+- 🚪 **Lid open detection** — no false "pit off target" alerts, and regulation pauses so a kamado doesn't overshoot after you close the lid
 - 📒 **Cook log** — last 20 cooks + summary notification
 - 🍖 **Presets** — pit + core target in one tap
 - 📱 **Live Activity** (iOS) / **Live Update** (Android) on the lock screen — quiet updates, preset name as title, ends by itself when the cook is done
