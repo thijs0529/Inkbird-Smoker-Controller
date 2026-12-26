@@ -20,7 +20,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from . import dps007, frames
+from . import dps007, dps027, frames
 from .analysis import CookAnalyzer
 from .ble import InkbirdBle
 from .const import (
@@ -138,7 +138,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
                 version=entry.data.get(CONF_PROTOCOL_VERSION, DEFAULT_PROTOCOL_VERSION),
                 on_dps=self._dps_from_thread,
                 on_available=self._wifi_from_thread,
-                dp_list=dps007.DP_LIST if self.model.family == FAMILY_ISC007 else None,
+                dp_list={FAMILY_ISC007: dps007.DP_LIST, FAMILY_FFF3: dps027.DP_LIST}.get(
+                    self.model.family
+                ),
                 on_auth_failure=lambda: hass.loop.call_soon_threadsafe(self._auth_failed),
             )
         # Time to done, stall, lid open and the cook log
@@ -188,6 +190,11 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         ):
             with contextlib.suppress(ValueError):
                 self._apply_settings(self._decode_settings(bytes.fromhex(stored["settings"])))
+        if stored and stored.get("dp107") and self.model.family == FAMILY_FFF3:
+            with contextlib.suppress(ValueError):
+                self._apply_027(
+                    {dps027.DP_SETTINGS: base64.b64encode(bytes.fromhex(stored["dp107"])).decode()}
+                )
         if self._wifi:
             self._wifi.start()
         self._ble.start()
@@ -390,7 +397,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             await self._write_tuya_frames(fan_on=fan_on, grill_target_f10=grill_target_f10)
             return
         pit_c = None if grill_target_f10 is None else (grill_target_f10 / 10 - 32) / 1.8
-        if family == FAMILY_FFF3:
+        if family == FAMILY_FFF3 and self._wifi_ready:
+            self._send_027(fan_on=fan_on, pit_target_c=pit_c)
+        elif family == FAMILY_FFF3:
             if fan_on is not None:
                 await self._ble_write("fff1", frames.encode_027_fan(self._base("fff1"), fan_on))
             if pit_c is not None:
@@ -482,6 +491,39 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._wifi.send_dps(dps)
         self._apply_007(dps)
         self.async_set_updated_data(self.data)
+
+    def _send_027(self, *, fan_on: bool | None, pit_target_c: float | None) -> None:
+        """ISC-027BW: one settings frame over Wi-Fi (regulation and/or pit target)."""
+        assert self._wifi is not None
+        base = self.data.ble_raw.get("dp107") or dps027.template(
+            self._ble.address, self.data.fan_on
+        )
+        value = dps027.encode_settings(base, fan_on=fan_on, pit_target_c=pit_target_c)
+        self._wifi.send_dps({dps027.DP_SETTINGS: value})
+        self._apply_027({dps027.DP_SETTINGS: value})
+        self.async_set_updated_data(self.data)
+
+    def _apply_027(self, dps: dict[str, Any]) -> bool:
+        """ISC-027BW Wi-Fi data points. True when temperatures changed."""
+        state = self.data
+        temps = None
+        if dps027.DP_LIVE in dps and (temps := dps027.decode_live(dps[dps027.DP_LIVE])):
+            state.probes_f = (temps.probes_f + [None] * PROBE_COUNT)[:PROBE_COUNT]
+            state.fan_pct = temps.fan_pct
+        if (missing := dps027.missing_probes(dps.get(dps027.DP_PROBES))) is not None:
+            for slot, gone in enumerate(missing):
+                if gone:
+                    state.probes_f[slot] = None
+        if dps027.DP_SETTINGS in dps and (
+            settings := dps027.decode_settings(dps[dps027.DP_SETTINGS])
+        ):
+            if settings.raw != state.ble_raw.get("dp107"):
+                self._store.async_delay_save(lambda: {"dp107": settings.raw.hex()}, 5)
+            state.ble_raw["dp107"] = settings.raw
+            state.fan_on = settings.fan_on
+            if settings.pit_target_c is not None:
+                state.grill_target_f = settings.pit_target_c * 1.8 + 32
+        return temps is not None or dps027.DP_PROBES in dps
 
     def _apply_007(self, dps: dict[str, Any]) -> None:
         up = dps007.decode(dps)
@@ -624,6 +666,11 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if self.model.family == FAMILY_ISC007:
             self._apply_007(dps)
             if dps007.DP_PIT in dps or dps007.DP_P1 in dps or dps007.DP_P2 in dps:
+                self._analyze()
+            self.async_set_updated_data(state)
+            return
+        if self.model.family == FAMILY_FFF3:
+            if self._apply_027(dps):
                 self._analyze()
             self.async_set_updated_data(state)
             return
