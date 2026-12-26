@@ -67,6 +67,21 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 
 ---
 
+## 📸 Screenshots
+
+From a real pulled pork cook on a kamado (ISC-029BW, Dutch Home Assistant):
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.jpg" width="300" alt="BBQ dashboard: pit gauge, regulation, fan, pit target, preset">
+  <img src="docs/screenshots/graph.jpg" width="300" alt="Pit and probe temperatures; the dip at 9:12 is the lid being opened">
+</p>
+<p align="center">
+  <img src="docs/screenshots/live-activity-stall.jpg" width="300" alt="iPhone Live Activity and the stall alert">
+  <img src="docs/screenshots/stall-done.jpg" width="300" alt="Alert: probe out of the stall after 95 minutes">
+</p>
+
+<sub>The dip in the graph is the lid being opened: regulation paused, and the pit came back on the heat of the ceramic alone.</sub>
+
 ## 🔥 Supported models
 
 | | Model | Connection | Probes | Status |
