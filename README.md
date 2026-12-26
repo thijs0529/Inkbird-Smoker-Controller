@@ -19,8 +19,8 @@
 
 > **Unofficial** — not affiliated with or endorsed by Inkbird.
 
-One integration for INKBIRD BBQ, smoker and kamado controllers. It recognises your model
-and only creates what that model has.
+One integration for INKBIRD BBQ, smoker and kamado controllers.
+It recognises your model and only shows what that model has.
 
 <sub>🔎 Also known as: ISC-029-BW · ISC029BW · ISC-028-BW · ISC028 · ISC-027BW 2.0 · S27 · ISC007BW —
 Inkbird smoker fan controller / BBQ temperature controller for Kamado Joe, Big Green Egg,
@@ -31,43 +31,24 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
   <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=inkbird_smoker"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add integration"></a>
 </p>
 
-**Contents** — [Features](#-features) · [Models](#-supported-models) ·
-[Installation](#-installation) · [Updates](#-updates) · [Connecting](#-connecting-your-model) ·
-[Alerts](#-alerts--presets) · [Entities](#-entities) · [FAQ](#-faq--troubleshooting) ·
-[Roadmap](#%EF%B8%8F-roadmap) · [Changelog](CHANGELOG.md)
-
 ---
 
-## ✨ Features
+## ✨ What it does
 
-- 🌡️ **Pit + meat probes** — live via Bluetooth, Wi-Fi as fallback
-- 🎯 **Pit target** — read and set
-- 🔄 **Automatic fan regulation** — start / stop, current fan output in %
-- 🔔 **Probe done alerts** — critical on phones, repeats until you tap *Seen*
-- ⏱️ **Time to done** — estimated per probe
-- 🧱 **Stall detection** — alert at start and end (wrap time!)
-- 🚪 **Lid open detection** — no false "pit off target" alerts, and regulation pauses so a kamado doesn't overshoot after you close the lid
-- 📒 **Cook log** — last 20 cooks + summary notification
-- 🍖 **Presets** — pit + core target in one tap
-- 📱 **Live Activity** (iOS) / **Live Update** (Android) on the lock screen — quiet updates, preset name as title, ends by itself when the cook is done
-- 🔋 **Wireless probes** — battery and *in charger* (ISC-029BW)
-- 📉 **Anti-overshoot** 🧪 — HA steers the pit target and learns per cook (ISC-027BW)
-- 📡 **No cloud while cooking** — fully local
-
-> 💨 **How the fan works** — two different things, never mixed:
->
-> | | What it does | Models |
-> |---|---|---|
-> | 🔄 **Automatic regulation** | The Inkbird decides when and how hard the fan blows to reach the pit target | all |
-> | 🔒 **Fixed speed (no regulation)** | The fan runs at the speed you set; the Inkbird does **not** regulate | ISC-007BW over Wi-Fi (🧪 untested) |
->
-> *Fan output* shows what the fan is doing right now.
-
----
+- 🌡️ Pit and meat temperatures, live
+- 🎯 Set the pit target
+- 🔄 Switch the fan regulation on and off
+- 🔔 Alerts on your phone when the meat is done
+- ⏱️ Time to done, per probe
+- 🧱 Stall alert, so you know when to wrap
+- 🚪 Lid open: no false alerts, and no overshoot afterwards
+- 📟 The controller beeps too, and its button stops all alerts
+- 🍖 Presets: pit and meat target in one tap
+- 📱 Live Activity / Live Update on phones
+- 📒 Cook log
+- 📡 Local, no cloud while cooking
 
 ## 📸 Screenshots
-
-From a real pulled pork cook on a kamado (ISC-029BW, Dutch Home Assistant):
 
 <p align="center">
   <img src="docs/screenshots/dashboard.jpg" width="300" alt="BBQ dashboard: pit gauge, regulation, fan, pit target, preset">
@@ -78,164 +59,106 @@ From a real pulled pork cook on a kamado (ISC-029BW, Dutch Home Assistant):
   <img src="docs/screenshots/stall-done.jpg" width="300" alt="Alert: probe out of the stall after 95 minutes">
 </p>
 
-<sub>The dip in the graph is the lid being opened: regulation paused, and the pit came back on the heat of the ceramic alone.</sub>
+<sub>A pulled pork cook on a kamado. The dip in the graph is the lid being opened.</sub>
 
-## 🔥 Supported models
+## 🔥 Models
 
-| | Model | Connection | Probes | Status |
-|---|---|---|---|---|
-| 🟢 | **ISC-029BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 2 wired + 2 wireless | ✅ tested |
-| 🟡 | **ISC-028BW** | 📶 Wi-Fi (🔵 Bluetooth untested) | pit + 4 wired | 🧪 Wi-Fi tested on one unit by [tsoome](https://github.com/tsoome) |
-| 🟡 | **ISC-027BW** | 🔵 Bluetooth + 📶 Wi-Fi | pit + 3 | 🧪 Bluetooth protocol by [777Timo](https://github.com/777Timo/inkbird-ble-ha), Wi-Fi tested on one unit by [Tberens82](https://github.com/Tberens82) |
-| 🟡 | **ISC-007BW** | 🔵 Bluetooth + 📶 Wi-Fi (Wi-Fi untested) | pit + 2 | 🧪 protocol from the [HA forum](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855) |
+| Model | Connection | Status |
+|---|---|---|
+| **ISC-029BW** | Bluetooth + Wi-Fi | ✅ tested |
+| **ISC-028BW** | Wi-Fi | 🧪 tested on one unit |
+| **ISC-027BW** | Bluetooth + Wi-Fi | 🧪 tested on one unit |
+| **ISC-007BW** | Bluetooth + Wi-Fi | 🧪 not tested yet |
 
-All models have Bluetooth **and** Wi-Fi.
-ISC-007BW: Wi-Fi is new and **untested on real hardware** — it is built on the data points
-published by [tuya-local](https://github.com/make-all/tuya-local).
+🧪 Own one? A [test report](https://github.com/thijs0529/Inkbird-Smoker-Controller/issues/new/choose)
+with the diagnostics file helps a lot.
 
-🧪 = works on paper or tested on one unit, not yet confirmed in full cooks. Own one? Open a
-[test report](https://github.com/thijs0529/Inkbird-Smoker-Controller/issues/new/choose) with the **diagnostics** file.
+## 📦 Install
 
-💬 Questions and experiences: [Home Assistant forum topic](https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013)
+1. Click **Open in HACS** above and **Download**.
+2. Restart Home Assistant.
+3. Go to **Settings → Devices & services**. Your controller shows up as *Discovered*,
+   or use **Add integration → Inkbird Smoker Controller**.
 
----
+For Bluetooth you need a Bluetooth adapter on the Home Assistant host, or an
+[ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html).
+Shelly devices don't work for this.
 
-## 📦 Installation
+<details>
+<summary>Install without the button</summary>
 
-Click **Open in HACS** above, or manually:
+<br>
 
 1. HACS → **⋮ → Custom repositories**
 2. URL `thijs0529/Inkbird-Smoker-Controller`, category **Integration** → **Add**
-3. Search **Inkbird Smoker Controller** → **Download**
-4. Restart Home Assistant
-5. **Settings → Devices & services** — your controller shows up as *Discovered*,
-   or use **Add integration → Inkbird Smoker Controller**
-
-**Requirements**
-
-- 🔵 A **connectable** Bluetooth adapter on the HA host, or an
-  [ESPHome Bluetooth proxy](https://esphome.io/components/bluetooth_proxy.html) with `active: true`
-- ⚠️ Shelly devices only scan passively and **cannot** connect
-
-## 🔄 Updates
-
-New versions show up under **Settings → Updates** — install, restart, done.
-Your settings, entities, dashboards and cook log are kept: entity IDs never change,
-and settings from older versions are migrated automatically.
-
-<details>
-<summary>Install updates automatically (optional)</summary>
-
-<br>
-
-```yaml
-automation:
-  - alias: Update Inkbird Smoker Controller automatically
-    triggers:
-      - trigger: state
-        entity_id: update.inkbird_smoker_controller_update
-        to: "on"
-    actions:
-      - action: update.install
-        target:
-          entity_id: update.inkbird_smoker_controller_update
-      - action: homeassistant.restart
-```
-
-Check the entity ID under **Settings → Entities** (search for *Inkbird Smoker Controller*).
-Tip: restart at a quiet moment, not during a cook — add a condition on the *Cook log*
-sensor not being `cooking`.
+3. Search **Inkbird Smoker Controller** → **Download**, then restart
 
 </details>
 
----
-
-### 🗑️ Removing
-
-1. **Settings → Devices & services → Inkbird Smoker Controller → ⋮ → Delete**
-2. **HACS → Inkbird Smoker Controller → ⋮ → Remove**, then restart Home Assistant
-3. Remove the example dashboard and any automations / blueprints you made with it
-
-The controller keeps working with the Inkbird / Smart Life app; nothing on it is changed.
-
-## 🔌 Connecting your model
+## 🔌 Connect your model
 
 <details>
-<summary><b>🟢 ISC-029BW</b> — Bluetooth + Wi-Fi</summary>
+<summary><b>ISC-029BW</b></summary>
 
 <br>
 
-1. Pair the controller in **Smart Life** or **Tuya Smart** (not the INKBIRD app).
-2. Add the integration → model **ISC-029BW** (pre-selected when in range).
-3. Choose a connection:
+1. Add the controller in the **Smart Life** app (not the INKBIRD app).
+2. Add the integration and choose **ISC-029BW**.
+3. Choose **Smart Life app login**.
+4. In Smart Life go to **Me → ⚙️ → Account and Security → User Code**,
+   and type that code in Home Assistant.
+5. Scan the QR code with the Smart Life app. Done.
+
+> 📱 Setting up on the same phone? Open the setup on a computer, or show a screenshot of the
+> QR code on a second screen.
+
+⚠️ When you remove the controller from Smart Life, **never choose "erase data"**.
+
+<details>
+<summary>Other ways to connect</summary>
+
+<br>
 
 | Option | You need |
 |---|---|
-| 📱 **Smart Life app login** ⭐ | Your app's **User code**, then scan a QR code — no developer account |
-| 📶 Tuya IoT project | Access ID + Secret of a free Tuya IoT project (see below) |
-| ✍️ Manual | IP address, device ID, local key |
-| 🔵 Bluetooth only | Nothing — but pit target / regulation need one Wi-Fi link first |
-
-**📱 Smart Life app login**
-
-1. In **Smart Life** / **Tuya Smart**: **Me → ⚙️ Settings → Account and Security → User Code**
-2. Enter that code in Home Assistant, scan the QR code with the app and confirm
-   > 📱 Setting up Home Assistant on the same phone? Open the setup on a computer or tablet,
-   > or take a screenshot of the QR code and show it on a second screen.
-3. The controller, its device ID and local key are found automatically (nothing is stored)
-
-<details>
-<summary>📶 Tuya IoT project (alternative)</summary>
-
-<br>
-
-1. [platform.tuya.com](https://platform.tuya.com) → **Cloud → Development → Create Cloud Project**
-   (*Smart Home*, data center of your app account — Europe: *Central Europe*)
-2. **Devices → Link App Account** → scan the QR code with Smart Life
-3. Paste **Access ID** + **Access Secret** in the setup dialog (used once, not stored)
+| 📶 Tuya IoT project | Access ID + Secret of a free project on [platform.tuya.com](https://platform.tuya.com) |
+| ✍️ Manual | IP address, device ID and local key |
+| 🔵 Bluetooth only | Nothing, but the pit target and regulation need Wi-Fi once |
 
 </details>
-
-> ⚠️ Removing the controller from Smart Life: **never choose "erase data"**. It can wipe
-> the controller's configuration (blank display, no fan). Re-pairing also changes the
-> local key → use **Reconfigure**.
 
 </details>
 
 <details>
-<summary><b>🟡 ISC-028BW</b> — Bluetooth + Wi-Fi</summary>
+<summary><b>ISC-028BW</b></summary>
 
 <br>
 
-Same steps as the **ISC-029BW**: pair in Smart Life / Tuya Smart, add the integration,
-pick **ISC-028BW** and choose *Smart Life app login*, *Tuya IoT project*, *Manual* or
-*Bluetooth only*.
+Same steps as the ISC-029BW, choose **ISC-028BW**.
 
-The controller only sends its settings when one changes. After a restart or a lost connection
-the pit target and regulation are unknown, and can't be changed from Home Assistant, until you
-change a setting once on the controller or in the app. A change from Home Assistant only counts
-once the controller reports it back; otherwise you get an error. Probe targets on the
-controller itself can't be changed from Home Assistant, and there is no *Regulation off when done*.
+Good to know:
 
-No wireless probes, so no battery / charger entities.
+- The pit target and regulation show up after you change a setting once,
+  on the controller or in the app.
+- Probe alarms on the controller and *Regulation off when done* are not available yet.
 
 </details>
 
 <details>
-<summary><b>🟡 ISC-027BW</b> — Bluetooth + Wi-Fi</summary>
+<summary><b>ISC-027BW</b></summary>
 
 <br>
 
-1. **Disconnect the INKBIRD app** (the controller allows one Bluetooth connection).
-2. Add the integration → model **ISC-027BW** (pre-selected when in range, name `S27…`).
-3. Done — no account or key needed for Bluetooth.
-4. Optional, for Wi-Fi: **⋮ → Reconfigure** and log in with the Smart Life QR code. Temperatures,
-   pit target and regulation then also work over Wi-Fi; probe alarms on the controller stay
-   Bluetooth only.
+1. Close the INKBIRD app (the controller allows one Bluetooth connection).
+2. Add the integration and choose **ISC-027BW**.
+3. Choose **Bluetooth only**, or **Smart Life app login** for Bluetooth + Wi-Fi.
 
-📟 Set **Probe N alarm on controller** to let the controller beep by itself (0 = off).
+Probe alarms on the controller work over Bluetooth only.
 
-**📉 Anti-overshoot (experimental)**
+<details>
+<summary>📉 Anti-overshoot (experimental)</summary>
+
+<br>
 
 The ISC-027BW tends to blow at full speed until the pit target and then overshoot,
 especially on a kamado. Switch on **Anti-overshoot** and set your pit target as usual:
@@ -257,53 +180,58 @@ controller currently has. Pit-deviation alerts use your target.
 
 </details>
 
+</details>
+
 <details>
-<summary><b>🟡 ISC-007BW</b> — Bluetooth + Wi-Fi (Wi-Fi untested)</summary>
+<summary><b>ISC-007BW</b></summary>
 
 <br>
 
-> 🧪 **Wi-Fi for the ISC-007BW is untested on real hardware.** It is built on the data
-> points from tuya-local's ISC-007BW profile. Please report how it works in an issue.
+- **Wi-Fi:** add the controller in Smart Life, add the integration, choose **ISC-007BW**
+  and **Smart Life app login**.
+- **Bluetooth only:** close the INKBIRD app, add the integration, choose **ISC-007BW**
+  and **Bluetooth only**.
 
-**Wi-Fi** (recommended for range)
-
-1. Pair the controller in **Smart Life** / **Tuya Smart** (not the INKBIRD app).
-2. Add the integration → model **ISC-007BW** → **Smart Life app login** (or Tuya IoT
-   project / Manual).
-
-**Bluetooth only**
-
-1. **Disconnect the INKBIRD app**.
-2. Add the integration → model **ISC-007BW** → **Bluetooth only**. No account or key needed.
-
-📟 Set **Probe 1/2 alarm on controller** to let the controller beep by itself (0 = off).
-
-💨 Over Wi-Fi the fan has a **Fan mode** instead of a switch: *Automatic (regulation)*,
-*Fixed speed (no regulation)* or *Off*. Setting **Fixed fan speed** switches to fixed mode;
-choose *Automatic* to let the Inkbird regulate again. 🧪 Untested.
+🧪 Wi-Fi is untested on a real ISC-007BW. Over Wi-Fi the fan has a **Fan mode**
+(automatic, fixed speed or off) instead of a switch.
 
 </details>
 
----
+## 🔔 Alerts
 
-## 🔔 Alerts & presets
+During setup you choose **where** alerts go (phones, TVs, displays) and **which** alerts
+you want. You can change both later under **Configure**.
 
-| | |
+| Alert | |
 |---|---|
-| 📲 Alert targets | *Where* alerts go — phones, TVs, displays (any notify target) |
-| ☑️ Alert types | *Which* alerts are sent — tick them on or off |
-| 🚨 Probe done | Critical alert, 3× every 3 s, then 30 s pause, until *Seen* / *Stop alarm* / probe pulled |
-| ⏳ Almost done | Includes the expected done time |
-| 🧱 Stall | Alert at start and end |
-| 🌡️ Pit off target | Paused while the lid is open |
-| 📒 Cook finished | Summary notification + event `inkbird_smoker_cook_finished` |
-| 📣 Every alert | Device trigger, blueprint and event `inkbird_smoker_alert` for your own automations |
+| 🚨 Probe done | Repeats until you tap *Seen* or press the button on the controller |
+| ⏳ Almost done | With the expected time |
+| 🧱 Stall | At the start and at the end |
+| 🌡️ Pit off target | Not while the lid is open |
+| 📒 Cook finished | A short summary |
 
-Both are asked during setup and can be changed under **Configure → Alert targets / Alert types**.
-Alert texts and setup screens follow the language of Home Assistant: English, Dutch, German or French.
+> 📱 iPhone: allow **Critical alerts** and **Live Activities** for the Home Assistant app.
 
-**Your own automations** — every alert can start an automation, and only the alert types you
-switched on do (nothing while *Alerts* is off):
+<details>
+<summary>Presets</summary>
+
+<br>
+
+**Configure → Cook presets**, one per line, `Name: pit / meat` in °C:
+
+```
+Brisket wrap: 110 / 70
+Pulled pork: 110 / 95
+```
+
+You can also add and change them in the *Presets* list on your dashboard.
+
+</details>
+
+<details>
+<summary>Your own automations</summary>
+
+<br>
 
 - 🧩 **Device triggers**: *Automation → Add trigger → Device → your Inkbird* →
   *Probe done*, *Probe almost done*, *Pit off target*, *Stall*, *Controller offline*, *Cook finished*,
@@ -332,19 +260,14 @@ automation:
           message: "{{ trigger.event.data.message }}"
 ```
 
-**Presets** — *Configure → Cook presets*, one per line, `Name: pit / core` in °C:
+</details>
 
-```
-Brisket wrap: 110 / 70
-Pulled pork: 110 / 95
-```
+## 📚 More
 
-> iPhone: allow **Critical alerts** and **Live Activities** for the HA app. Long-press the
-> notification for the *Seen* button.
+<details>
+<summary>📋 All entities</summary>
 
----
-
-## 📋 Entities
+<br>
 
 | Entity | Type | Models |
 |---|---|---|
@@ -372,7 +295,12 @@ Pulled pork: 110 / 95
 | Probe 3/4 battery · in charger | Sensor · Binary sensor | 029 |
 | Connection · Online · Raw data | Diagnostic | all |
 
-### 📊 Example dashboard
+</details>
+
+<details>
+<summary>📊 Example dashboard</summary>
+
+<br>
 
 [`examples/dashboard.yaml`](examples/dashboard.yaml) · 🇳🇱 [`examples/dashboard_nl.yaml`](examples/dashboard_nl.yaml)
 — standard cards only, nothing extra to install:
@@ -388,89 +316,46 @@ Probes that are not plugged in are hidden automatically.
 3. Replace `inkbird_isc_029bw` with the prefix of your entity IDs
    (e.g. `sensor.backyard_inkbird_isc_029bw_pit` → `backyard_inkbird_isc_029bw`)
 
----
-
-## 🛠️ Protocol notes
+</details>
 
 <details>
-<summary>ISC-029BW — Tuya DP + BLE <code>FFF0</code></summary>
+<summary>🔄 Updates and removing</summary>
 
 <br>
 
-Temperatures °F × 10, little endian, `6000` = no probe, CRC16/Modbus at the end.
+New versions show up under **Settings → Updates**. Your settings, entities and cook log
+are kept.
 
-| Frame | Where | Content |
-|---|---|---|
-| State | DP 103 · live bytes 21–22 | bit flags · `1 << N` controller beeps for probe N · `0x0400` pit probe out |
-| Live (27 B) | DP 101 / `FFF2` notify | 5× probe · [10] fan % · [11] regulation · [13–14] pit target · [17/18] battery probe 3/4 · no reading from a wireless probe = in the charger (it sleeps there) · [21–22] state flags |
-| Settings (121 B) | DP 102 / `FFF5` write | [0] regulation · [9–10] armed mask (probe N = bit 5+N) · [11–12] pit target · [15–22] probe 1–4 target (°F×10, 5900 = off) |
+To install updates automatically:
 
-`FFF5` reads return zeros over Bluetooth, so the base frame comes from Wi-Fi.
+```yaml
+automation:
+  - alias: Update Inkbird Smoker Controller automatically
+    triggers:
+      - trigger: state
+        entity_id: update.inkbird_smoker_controller_update
+        to: "on"
+    actions:
+      - action: update.install
+        target:
+          entity_id: update.inkbird_smoker_controller_update
+      - action: homeassistant.restart
+```
+
+Check the entity ID under **Settings → Entities** (search for *Inkbird Smoker Controller*).
+Tip: restart at a quiet moment, not during a cook — add a condition on the *Cook log*
+sensor not being `cooking`.
+
+**Removing:** **Settings → Devices & services → Inkbird Smoker Controller → ⋮ → Delete**,
+then **HACS → Inkbird Smoker Controller → ⋮ → Remove** and restart. Nothing on the
+controller is changed.
 
 </details>
 
 <details>
-<summary>ISC-028BW — Tuya DP (protocol 3.5, product id <code>8l5th5vqvszbuvlm</code>)</summary>
+<summary>❓ FAQ and problems</summary>
 
 <br>
-
-Captured over Wi-Fi and checked on one unit. Same encoding as the ISC-029BW, shorter frames.
-
-| Frame | Where | Content |
-|---|---|---|
-| Live (11 B, no CRC) | DP 101 | pit + 4× probe · [10] fan % |
-| Settings (92 B, CRC [90–91]) | DP 102, only on change | [0] regulation · [7–8] pit target · [9–10] pit high limit · [11–18] probe 1–4 target (5900 = off). Regulation, pit target and probe 1 target confirmed; the rest is derived from the ISC-029BW |
-
-</details>
-
-<details>
-<summary>ISC-027BW — BLE <code>FFF1</code> / <code>FFF2</code> / <code>FFF3</code></summary>
-
-<br>
-
-| Char | Content |
-|---|---|
-| `FFF2` notify | [0–7] 4× probe · [8] fan % |
-| `FFF1` | [0] fan on · [6] speed · CRC [18–19] |
-| `FFF3` | [0–1] pit target · [4–9] alarm probe 1–3 (`FFFE` = off) · CRC [18–19] |
-
-Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/Tberens82):
-
-| DP | Content |
-|---|---|
-| 101 | the `FFF2` frame: 4× probe · fan % |
-| 107 | settings (42 B, also written back): [0] regulation · [6–7] pit target · [34–39] BLE MAC · CRC [40–41] |
-| 108 | bits 8–11: no probe in pit / probe 1–3 |
-
-</details>
-
-<details>
-<summary>ISC-007BW — BLE <code>FFF1</code> / <code>FFF3</code> / <code>FFF6</code></summary>
-
-<br>
-
-| Char | Content |
-|---|---|
-| `FFF6` notify | [0–5] 3× probe · [6] fan % · [7–8] timer |
-| `FFF1` | [0] fan · [1] auto · [5] unit · [6] speed · CRC [11–12] |
-| `FFF3` | [3–4] pit target °C · [5–10] alarms °C · CRC [11–12] |
-
-**Wi-Fi (Tuya DPs, untested)** — from tuya-local, product id `s6xz314im2e1glep`
-
-| DP | Content |
-|---|---|
-| 101 / 102 / 103 | pit / probe 1 / probe 2 °C × 100 |
-| 105 | fan output % |
-| 106 | regulation 0 / 1 |
-| 111 | fan speed setting 0–100 |
-| 112 | pit target °C |
-| 113 / 114 / 115 | alarm pit / probe 1 / probe 2 °C |
-
-</details>
-
----
-
-## ❓ FAQ & troubleshooting
 
 <details>
 <summary><b>The controller is not found over Bluetooth</b></summary>
@@ -561,11 +446,95 @@ Download the diagnostics (**Settings → Devices & services → Inkbird Smoker C
 
 </details>
 
----
+</details>
 
-## 🏅 Quality
+<details>
+<summary>🛠️ Protocol notes</summary>
 
-Checked against the [Home Assistant integration quality scale](https://developers.home-assistant.io/docs/core/integration-quality-scale/):
+<br>
+
+<details>
+<summary>ISC-029BW — Tuya DP + BLE <code>FFF0</code></summary>
+
+<br>
+
+Temperatures °F × 10, little endian, `6000` = no probe, CRC16/Modbus at the end.
+
+| Frame | Where | Content |
+|---|---|---|
+| State | DP 103 · live bytes 21–22 | bit flags · `1 << N` controller beeps for probe N · `0x0400` pit probe out |
+| Live (27 B) | DP 101 / `FFF2` notify | 5× probe · [10] fan % · [11] regulation · [13–14] pit target · [17/18] battery probe 3/4 · no reading from a wireless probe = in the charger (it sleeps there) · [21–22] state flags |
+| Settings (121 B) | DP 102 / `FFF5` write | [0] regulation · [9–10] armed mask (probe N = bit 5+N) · [11–12] pit target · [15–22] probe 1–4 target (°F×10, 5900 = off) |
+
+`FFF5` reads return zeros over Bluetooth, so the base frame comes from Wi-Fi.
+
+</details>
+
+<details>
+<summary>ISC-028BW — Tuya DP (protocol 3.5, product id <code>8l5th5vqvszbuvlm</code>)</summary>
+
+<br>
+
+Captured over Wi-Fi and checked on one unit. Same encoding as the ISC-029BW, shorter frames.
+
+| Frame | Where | Content |
+|---|---|---|
+| Live (11 B, no CRC) | DP 101 | pit + 4× probe · [10] fan % |
+| Settings (92 B, CRC [90–91]) | DP 102, only on change | [0] regulation · [7–8] pit target · [9–10] pit high limit · [11–18] probe 1–4 target (5900 = off). Regulation, pit target and probe 1 target confirmed; the rest is derived from the ISC-029BW |
+
+</details>
+
+<details>
+<summary>ISC-027BW — BLE <code>FFF1</code> / <code>FFF2</code> / <code>FFF3</code></summary>
+
+<br>
+
+| Char | Content |
+|---|---|
+| `FFF2` notify | [0–7] 4× probe · [8] fan % |
+| `FFF1` | [0] fan on · [6] speed · CRC [18–19] |
+| `FFF3` | [0–1] pit target · [4–9] alarm probe 1–3 (`FFFE` = off) · CRC [18–19] |
+
+Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/Tberens82):
+
+| DP | Content |
+|---|---|
+| 101 | the `FFF2` frame: 4× probe · fan % |
+| 107 | settings (42 B, also written back): [0] regulation · [6–7] pit target · [34–39] BLE MAC · CRC [40–41] |
+| 108 | bits 8–11: no probe in pit / probe 1–3 |
+
+</details>
+
+<details>
+<summary>ISC-007BW — BLE <code>FFF1</code> / <code>FFF3</code> / <code>FFF6</code></summary>
+
+<br>
+
+| Char | Content |
+|---|---|
+| `FFF6` notify | [0–5] 3× probe · [6] fan % · [7–8] timer |
+| `FFF1` | [0] fan · [1] auto · [5] unit · [6] speed · CRC [11–12] |
+| `FFF3` | [3–4] pit target °C · [5–10] alarms °C · CRC [11–12] |
+
+**Wi-Fi (Tuya DPs, untested)** — from tuya-local, product id `s6xz314im2e1glep`
+
+| DP | Content |
+|---|---|
+| 101 / 102 / 103 | pit / probe 1 / probe 2 °C × 100 |
+| 105 | fan output % |
+| 106 | regulation 0 / 1 |
+| 111 | fan speed setting 0–100 |
+| 112 | pit target °C |
+| 113 / 114 / 115 | alarm pit / probe 1 / probe 2 °C |
+
+</details>
+
+</details>
+
+<details>
+<summary>🏅 Quality</summary>
+
+<br>
 
 | | |
 |---|---|
@@ -579,7 +548,12 @@ Checked against the [Home Assistant integration quality scale](https://developer
 | ✅ Releases | Automatic from the changelog, semantic versions |
 | 🔜 Not yet | Async Tuya library, strict typing, real-hardware confirmation for 027/007 — see [`quality_scale.yaml`](custom_components/inkbird_smoker/quality_scale.yaml) |
 
-## 🗺️ Roadmap
+</details>
+
+<details>
+<summary>🗺️ Roadmap</summary>
+
+<br>
 
 - [x] ISC-029BW: probe target in the controller — it beeps (probe 1 and 2 confirmed)
 - [x] ISC-029BW: controller alarm confirmed for all four probes
@@ -596,15 +570,27 @@ Checked against the [Home Assistant integration quality scale](https://developer
 - [ ] Fixed (manual) fan speed for the other models
 - [ ] Anti-overshoot: tune on real cooks, then offer it for the other models
 
----
+</details>
+
+<details>
+<summary>📝 Changelog</summary>
+
+<br>
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+</details>
+
+💬 Questions? The [Home Assistant forum topic](https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013).
 
 ## 🙏 Credits
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Raw frames or diagnostics from a model in an issue help just as much as code.
+Help is welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Diagnostics from your model help
+as much as code.
 
-- ISC-028BW frames, pit target and regulation — [tsoome](https://github.com/tsoome) (#2)
+- ISC-028BW — [tsoome](https://github.com/tsoome)
 - ISC-027BW Wi-Fi — [Tberens82](https://github.com/Tberens82)
-- ISC-027BW protocol — [777Timo/inkbird-ble-ha](https://github.com/777Timo/inkbird-ble-ha) (MIT)
-- ISC-007BW protocol — [Home Assistant community](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855)
-- ISC-007BW Wi-Fi data points — [tuya-local](https://github.com/make-all/tuya-local) device profile (MIT)
+- ISC-027BW Bluetooth — [777Timo/inkbird-ble-ha](https://github.com/777Timo/inkbird-ble-ha) (MIT)
+- ISC-007BW Bluetooth — [Home Assistant community](https://community.home-assistant.io/t/inkbird-isc-007bw-bbq-controller-via-bluetooth/598855)
+- ISC-007BW Wi-Fi — [tuya-local](https://github.com/make-all/tuya-local) (MIT)
 - Tuya LAN — [tinytuya](https://github.com/jasonacox/tinytuya)
