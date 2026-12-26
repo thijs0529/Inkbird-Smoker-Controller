@@ -13,8 +13,13 @@ async def _start(hass: HomeAssistant, model: str = "isc027bw"):
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
-    # ISC-027BW is Bluetooth only: straight on to the area question
-    return await hass.config_entries.flow.async_configure(result["flow_id"], {"model": model})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"model": model})
+    if result["type"] is FlowResultType.MENU:  # a model with Wi-Fi: choose Bluetooth only
+        assert result["step_id"] == "connection"
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"next_step_id": "bluetooth_only"}
+        )
+    return result
 
 
 async def _finish(hass: HomeAssistant, result, area: dict):
