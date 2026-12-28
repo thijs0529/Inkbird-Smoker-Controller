@@ -293,7 +293,7 @@ automation:
 | Alerts · Stop alarm | Switch · Button | all |
 | Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: all four confirmed) |
 | Controller beeping | Binary sensor | 029 — on while the controller itself beeps |
-| Pause regulation when the lid opens | Switch | all — **off by default**. When on: no blowing while the lid is open, back on by itself once the pit has recovered (also after a restart, retried until it works) |
+| Pause regulation when the lid opens | Switch | 029 · 027 (only while Bluetooth is connected) — **off by default**. When on: no blowing while the lid is open, back on by itself once the pit has recovered. The pause only ends when the controller itself reports regulation on; it is retried until then, and you get an alert if that takes more than 2 minutes |
 | Regulation off when done | Switch | all except 028 — fan stops once every probe reached its target |
 | Anti-overshoot (experimental) | Switch + Sensor | 027 |
 | Probe 3/4 battery · in charger | Sensor · Binary sensor | 029 |

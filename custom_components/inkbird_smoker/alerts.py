@@ -41,6 +41,7 @@ from .const import (
     EVENT_ALARM_STOPPED,
     EVENT_ALERT,
     EVENT_COOK_FINISHED,
+    KIND_SAFETY,
     MEAT_PROBES,
     OPT_ALERT_KINDS,
     OPT_LIVE_ACTIVITY_TARGET,
@@ -130,7 +131,7 @@ class AlertManager:
 
     def kind_enabled(self, kind: str) -> bool:
         """Configure → Alert types (not set = every kind)."""
-        return kind in self._opts.get(OPT_ALERT_KINDS, ALERT_KINDS)
+        return kind == KIND_SAFETY or kind in self._opts.get(OPT_ALERT_KINDS, ALERT_KINDS)
 
     def targets_for(self, kind: str) -> tuple[list[str], bool]:
         """Targets for one kind of alert, and whether to skip non-phone targets."""
@@ -467,6 +468,18 @@ class AlertManager:
         else:
             device = devices.async_get_device(identifiers={identifier})
         return device.id if device else None
+
+    @callback
+    def regulation_not_back_on(self) -> None:
+        """Regulation was paused by Home Assistant and is not confirmed back on."""
+        self._fire(
+            "⚠️ Regulation is still off",
+            "Home Assistant could not switch automatic regulation back on after a lid "
+            "pause or brake. Check the controller, or the fire may go out.",
+            critical=True,
+            tag="regulation",
+            kind=KIND_SAFETY,
+        )
 
     # --- sending ----------------------------------------------------------
     @callback

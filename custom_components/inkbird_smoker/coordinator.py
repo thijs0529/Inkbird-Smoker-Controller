@@ -40,6 +40,7 @@ from .const import (
     FAN_FIXED,
     FAN_OFF,
     GRILL_UNPLUGGED_BIT,
+    LID_RESUME_ALERT,
     LID_RESUME_RETRY,
     MEAT_PROBES,
     PROBE_COUNT,
@@ -125,8 +126,13 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         # ISC-028BW: one write at a time, each confirmed by the controller's own report
         self._settings_lock = asyncio.Lock()
         self._lid_paused = False
-        self._lid_resume_at = 0.0  # monotonic time of the last attempt to switch back on
         self._lid_writing = False
+        # regulation as the controller itself reported it (never our own optimistic copy)
+        self._fan_reported: bool | None = None
+        self._fan_reported_at = 0.0
+        # switching regulation back on after a lid pause or a brake: until the controller
+        # reports it on. reason -> [first attempt, last attempt, alert sent]
+        self._resume: dict[str, list[Any]] = {}
         # switch "Pause regulation when the lid opens": off unless the user switches it on
         self.lid_pause_enabled = False
         self._dp107_fresh = False  # ISC-027BW: DP 107 received from the controller this session
@@ -238,6 +244,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             return  # pit target and regulation only come with the settings frame
         self.data.grill_target_f = live.grill_target_f  # unknown when the controller says so
         self.data.fan_on = live.fan_on
+        self._report_fan(live.fan_on)
         self.data.probe_battery = live.probe_battery
         self.data.probe_docked = live.probe_docked
 
@@ -276,59 +283,116 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             # right away, not delayed: a restart or reload just after must still see it
             self.hass.async_create_task(self._store.async_save(dict(self._stored)))
 
+    @property
+    def lid_pause_possible(self) -> bool:
+        """Only where Home Assistant can be sure to switch regulation back on.
+
+        ISC-029BW: always (it reports regulation over Bluetooth and Wi-Fi). ISC-027BW: only
+        while Bluetooth is connected. Other models: never.
+        """
+        if self.model.family == FAMILY_TUYA_FRAMES and not self.model.short_frames:
+            return self.can_write_settings
+        if self.model.family == FAMILY_FFF3:
+            return self._ble.connected
+        return False
+
+    @callback
+    def _report_fan(self, on: bool | None) -> None:
+        if on is None:
+            return
+        self._fan_reported, self._fan_reported_at = on, time.monotonic()
+
     @callback
     def _run_lid_pause(self) -> None:
         """Lid opened: stop blowing until the pit has recovered (same as the pit monitoring).
 
         A kamado keeps its heat in the ceramic; only the pit probe has to warm up again.
-        Blowing during and after the opening makes it overshoot. The paused state is stored,
-        so a restart during a pause still switches regulation back on, and switching back on
-        is retried until it works.
+        Blowing during and after the opening makes it overshoot. The paused state is stored
+        and only ends when the controller itself reports regulation on again.
         """
-        if self._lid_writing or not self.can_write_settings:
-            return
         lid = self.analyzer.lid_open
         if self._lid_paused:
-            # also when the switch was turned off during the pause: never leave it off
-            if lid or time.monotonic() - self._lid_resume_at < LID_RESUME_RETRY:
-                return
-            self._lid_resume_at = time.monotonic()
-            self.hass.async_create_task(self._lid_resume())
-        elif lid and self.lid_pause_enabled and self.data.fan_on:
+            if not lid:  # also when the switch was turned off during the pause
+                self._ensure_regulation_on("lid")
+            return
+        if (
+            lid
+            and self.lid_pause_enabled
+            and not self._lid_writing
+            and self._fan_reported is True
+            and self.lid_pause_possible
+        ):
             self.hass.async_create_task(self._lid_pause())
 
     async def _lid_pause(self) -> None:
         self._lid_writing = True
+        # paused before the write: if it fails, the controller may still have switched off,
+        # and the pause only ends once the controller reports regulation on
+        self._set_lid_paused(True)
         try:
-            self._set_lid_paused(True)
             await self.async_write_settings(fan_on=False)
             _LOGGER.debug("Lid opened: regulation paused")
         except HomeAssistantError as err:
-            self._set_lid_paused(False)  # not paused: nothing to switch back on
-            _LOGGER.warning("Lid opened, but regulation could not be paused: %s", err)
+            _LOGGER.warning("Lid opened, regulation pause not confirmed: %s", err)
         finally:
             self._lid_writing = False
         self.async_update_listeners()
 
-    async def _lid_resume(self) -> None:
+    @callback
+    def _ensure_regulation_on(self, reason: str) -> None:
+        """Switch regulation back on (lid pause over, brake released) until it is confirmed.
+
+        Done only when the controller itself reports regulation on after the first attempt;
+        a write that was only queued, or not confirmed, is retried every LID_RESUME_RETRY s.
+        After LID_RESUME_ALERT s without a confirmation the user gets an alert.
+        """
+        now = time.monotonic()
+        state = self._resume.setdefault(reason, [now, 0.0, False])
+        first, last, alerted = state
+        if self._fan_reported is True and self._fan_reported_at > first:
+            self._resume.pop(reason, None)
+            self._resume_done(reason)
+            return
+        if not alerted and now - first >= LID_RESUME_ALERT:
+            state[2] = True
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if (alerts := getattr(runtime, "alerts", None)) is not None:
+                alerts.regulation_not_back_on()
+            _LOGGER.warning("Regulation is still not back on (%s); the user was alerted", reason)
+        if now - last < LID_RESUME_RETRY or self._lid_writing or not self.can_write_settings:
+            return
+        state[1] = now
+        self.hass.async_create_task(self._write_regulation_on(reason))
+
+    async def _write_regulation_on(self, reason: str) -> None:
         self._lid_writing = True
         try:
             await self.async_write_settings(fan_on=True)
         except HomeAssistantError as err:
-            _LOGGER.warning(
-                "Lid pause over, but regulation could not be switched back on (retrying): %s", err
-            )
-        else:
-            self._set_lid_paused(False)
-            _LOGGER.debug("Lid closed and pit recovered: regulation on again")
+            _LOGGER.warning("Regulation not switched back on yet (%s, retrying): %s", reason, err)
         finally:
             self._lid_writing = False
         self.async_update_listeners()
 
+    @callback
+    def _resume_done(self, reason: str) -> None:
+        if reason == "lid":
+            self._set_lid_paused(False)
+            _LOGGER.debug("Lid closed and pit recovered: regulation confirmed on")
+        elif reason == "brake":
+            self.guard.braked = False
+            self.hass.async_create_task(self._guard_store.async_save(self.guard.as_dict()))
+        self.async_update_listeners()
+
     async def async_set_regulation(self, on: bool) -> None:
-        """Regulation on / off from the user (or a finished cook): ends a lid pause."""
+        """Regulation on / off from the user (or a finished cook): ends a lid pause or brake."""
         await self.async_write_settings(fan_on=on)
         self._set_lid_paused(False)
+        self._resume.clear()
+        if self.guard.braked:
+            # switched off on purpose: the brake must never switch it back on
+            self.guard.clear_brake()
+            await self._guard_store.async_save(self.guard.as_dict())
 
     # --- anti-overshoot (experimental) -----------------------------------
     @property
@@ -346,31 +410,27 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
     def _run_guard(self) -> None:
         if not self.model.anti_overshoot:
             return
-        if not self.guard.enabled:
-            # braked when it was switched off or before a restart: let the fan go again
-            if self.guard.braked and self.can_write_settings:
-                self.hass.async_create_task(self._release_brake())
-            return
-        before = (self.guard.offset, self.guard.braked)
-        action = self.guard.update(time.time(), self.data.probe_c(0), self.analyzer.lid_open)
-        if (self.guard.offset, self.guard.braked) != before:
-            self.hass.async_create_task(self._guard_store.async_save(self.guard.as_dict()))
-        self.hass.async_create_task(self._apply_guard(action))
-
-    async def _release_brake(self) -> None:
-        try:
-            await self.async_write_settings(fan_on=True)
-        except HomeAssistantError as err:
-            _LOGGER.warning("Anti-overshoot brake not released yet (retrying): %s", err)
-            return
-        self.guard.braked = False
-        await self._guard_store.async_save(self.guard.as_dict())
+        if self.guard.enabled:
+            # only brake when regulation is on (reported by the controller) and Home
+            # Assistant can be sure to switch it back on: Bluetooth connected
+            may_brake = self._fan_reported is True and self._ble.connected
+            before = (self.guard.offset, self.guard.braked)
+            action = self.guard.update(
+                time.time(), self.data.probe_c(0), self.analyzer.lid_open, may_brake=may_brake
+            )
+            if (self.guard.offset, self.guard.braked) != before:
+                self.hass.async_create_task(self._guard_store.async_save(self.guard.as_dict()))
+            self.hass.async_create_task(self._apply_guard(action))
+        if self.guard.braked and not self.guard.braking:
+            # released, switched off, or braked before a restart: regulation back on,
+            # until the controller confirms it
+            self._ensure_regulation_on("brake")
 
     async def _apply_guard(self, action: Any) -> None:
         now = time.time()
         try:
-            if action.fan_on is not None:
-                await self.async_write_settings(fan_on=action.fan_on)
+            if action.fan_on is False:
+                await self.async_write_settings(fan_on=False)
             target = action.controller_target
             if (
                 target is not None
@@ -381,13 +441,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
                 await self.async_write_settings(grill_target_f10=c_to_f10(target))
                 self._guard_written = target
         except HomeAssistantError as err:
-            if action.fan_on:
-                # the brake could not be released: stay braked, so it is tried again
-                self.guard.braked = True
-                await self._guard_store.async_save(self.guard.as_dict())
-                _LOGGER.warning("Anti-overshoot brake not released yet (retrying): %s", err)
-            else:
-                _LOGGER.debug("Anti-overshoot write skipped: %s", err)
+            _LOGGER.debug("Anti-overshoot write skipped: %s", err)
 
     async def async_set_pit_target(self, celsius: float) -> None:
         """Pit target from the user (number, preset): via the guard when it is on."""
@@ -407,10 +461,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._guard_written = None
         self._guard_write_at = 0.0
         await self._guard_store.async_save(self.guard.as_dict())
-        if enabled:
-            self._run_guard()
-        else:
+        if not enabled:
             await self._apply_guard(action)
+        self._run_guard()  # also: switched off while braked -> regulation back on
         self.async_update_listeners()
 
     @callback
@@ -418,7 +471,9 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if self.analyzer.tick(time.time()):
             self._after_analysis(True)
             self.async_set_updated_data(self.data)
+        # also without new data (link lost): keep trying to switch regulation back on
         self._run_guard()
+        self._run_lid_pause()
 
     @callback
     def _after_analysis(self, finished: bool) -> None:
@@ -444,6 +499,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
                 return
         if not ours:
             self._settings_restored = False  # the controller sent its own
+            self._report_fan(settings.fan_on)
         if settings.raw != self.data.settings_raw:
             self._stored["settings"] = settings.raw.hex()
             self._save_store()
@@ -585,10 +641,10 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             self.data.ble_raw["dp107"], fan_on=fan_on, pit_target_c=pit_target_c
         )
         self._wifi.send_dps({dps027.DP_SETTINGS: value})
-        self._apply_027({dps027.DP_SETTINGS: value})
+        self._apply_027({dps027.DP_SETTINGS: value}, ours=True)
         self.async_set_updated_data(self.data)
 
-    def _apply_027(self, dps: dict[str, Any]) -> bool:
+    def _apply_027(self, dps: dict[str, Any], *, ours: bool = False) -> bool:
         """ISC-027BW Wi-Fi data points. True when temperatures changed."""
         state = self.data
         temps = None
@@ -606,6 +662,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             self._dp107_fresh = True
             state.ble_raw["dp107"] = settings.raw
             state.fan_on = settings.fan_on
+            if not ours:
+                self._report_fan(settings.fan_on)
             if settings.pit_target_c is not None:
                 state.grill_target_f = settings.pit_target_c * 1.8 + 32
         return temps is not None or dps027.DP_PROBES in dps
@@ -744,10 +802,17 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
     @callback
     def _apply_wifi(self, available: bool) -> None:
         self.data.wifi_connected = available
-        if not available and self.model.short_frames:
+        if not available:
             # changes made while we are away are not reported: writing an old frame back
             # would undo them
-            self._forget_settings()
+            if self.model.short_frames:
+                self._forget_settings()
+            elif self.model.family == FAMILY_FFF3:
+                self._dp107_fresh = False
+                self.data.ble_raw.pop("dp107", None)
+            elif self.model.family == FAMILY_TUYA_FRAMES:
+                # take regulation and the pit target from the live data before a write
+                self._settings_restored = True
         self.async_set_updated_data(self.data)
 
     @callback
@@ -859,6 +924,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             elif short == "fff1" and (fan := frames.decode_027_fan(frame)) is not None:
                 state.ble_raw["fff1"] = frame[:20]
                 state.fan_on = fan
+                self._report_fan(fan)
             elif short == "fff3":
                 targets = frames.decode_027_targets(frame)
                 if targets:
@@ -869,6 +935,7 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             elif short == "fff1" and (fan := frames.decode_007_fan(frame)) is not None:
                 state.ble_raw["fff1"] = frame[:20]
                 state.fan_on = fan
+                self._report_fan(fan)
             elif short == "fff3":
                 targets = frames.decode_007_targets(frame)
                 if targets:

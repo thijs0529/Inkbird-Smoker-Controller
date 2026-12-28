@@ -72,11 +72,8 @@ class OvershootGuard:
         if not enabled:
             self._learn_if_due(force=True)
             self.phase = PHASE_OFF
-            action = GuardAction(controller_target=self.target)
-            if self.braked:
-                action.fan_on = True
-                self.braked = False
-            return action
+            # braked stays set: the coordinator switches regulation back on until confirmed
+            return GuardAction(controller_target=self.target)
         self._restart()
         return GuardAction()
 
@@ -101,15 +98,31 @@ class OvershootGuard:
             return None
         return (pts[-1][1] - pts[0][1]) / (pts[-1][0] - pts[0][0]) * 60
 
-    def update(self, now: float, pit: float | None, lid_open: bool = False) -> GuardAction:
+    @property
+    def braking(self) -> bool:
+        """In the brake phase now (as opposed to braked and waiting to be switched on)."""
+        return self.enabled and self.phase == PHASE_BRAKE
+
+    def clear_brake(self) -> None:
+        """Regulation was switched off on purpose: forget the brake, never switch it on."""
+        self.braked = False
+        if self.phase == PHASE_BRAKE:
+            self.phase = PHASE_HOLD
+
+    def update(
+        self,
+        now: float,
+        pit: float | None,
+        lid_open: bool = False,
+        *,
+        may_brake: bool = True,
+    ) -> GuardAction:
         if pit is not None:
             self._history.append((now, pit))
         if not self.enabled or self.target is None or pit is None:
             return GuardAction()
         if lid_open:
             return GuardAction()  # the dip is not the fire; change nothing
-        if self.braked and self.phase != PHASE_BRAKE:
-            self.phase = PHASE_BRAKE  # braked before a restart: still braking
         t = self.target
         action = GuardAction()
 
@@ -117,7 +130,7 @@ class OvershootGuard:
             self.peak = max(self.peak, pit - t)
 
         # brake: far above target, whatever the phase
-        if pit >= t + BRAKE_MARGIN and self.phase != PHASE_BRAKE:
+        if pit >= t + BRAKE_MARGIN and self.phase != PHASE_BRAKE and may_brake:
             self.phase = PHASE_BRAKE
             self.braked = True
             self.peak = max(self.peak, pit - t)
@@ -126,9 +139,7 @@ class OvershootGuard:
             if pit <= t + RELEASE_MARGIN:
                 self.phase = PHASE_HOLD
                 self._hold_since = self._hold_since or now
-                if self.braked:
-                    action.fan_on = True
-                    self.braked = False
+                # braked stays set until the controller confirms regulation on again
         elif self.phase == PHASE_APPROACH:
             approach = t - self.offset
             if pit >= t - 2:  # already there (e.g. switched on mid-cook)

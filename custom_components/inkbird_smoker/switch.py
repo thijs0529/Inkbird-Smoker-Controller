@@ -12,6 +12,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from . import InkbirdConfigEntry, InkbirdRuntime
 from .const import ALERT_KINDS, OPT_ALERT_KINDS
 from .entity import InkbirdEntity
+from .models import FAMILY_FFF3, FAMILY_TUYA_FRAMES
 
 PARALLEL_UPDATES = 1  # one write to the controller at a time
 
@@ -31,8 +32,13 @@ async def async_setup_entry(
         # ISC-028BW: regulation can be unknown / not switchable there, so this must not look
         # like it guards the cook
         entities.append(StopWhenDoneSwitch(rt))
-    # the lid pause runs for every model, so every model gets the switch (off by default)
-    entities.append(LidPauseSwitch(rt))
+    model = rt.coordinator.model
+    if (model.family == FAMILY_TUYA_FRAMES and not model.short_frames) or (
+        model.family == FAMILY_FFF3
+    ):
+        # only where Home Assistant can be sure to switch regulation back on
+        # (ISC-029BW; ISC-027BW while Bluetooth is connected); off by default
+        entities.append(LidPauseSwitch(rt))
     if not rt.coordinator.has_fan_mode:
         # models without a fixed fan speed: automatic regulation on/off
         entities.insert(0, RegulationSwitch(rt))

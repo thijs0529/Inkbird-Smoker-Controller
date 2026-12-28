@@ -68,7 +68,28 @@ def test_brake_and_release():
     assert g.phase == "hold"
     assert g.update(10, 119).fan_on is False and g.phase == "brake"
     assert g.update(20, 115).fan_on is None
-    assert g.update(30, 111).fan_on is True and g.phase == "hold"
+    # released: the guard asks nothing itself, the coordinator switches regulation back on
+    # and only forgets the brake once the controller confirms it
+    assert g.update(30, 111).fan_on is None and g.phase == "hold"
+    assert g.braked and not g.braking
+
+
+def test_no_brake_when_not_allowed():
+    g = ov.OvershootGuard()
+    g.set_target(110)
+    g.set_enabled(True)
+    g.update(0, 109)
+    assert g.update(10, 119, may_brake=False).fan_on is None and not g.braked
+
+
+def test_clear_brake_when_switched_off_on_purpose():
+    g = ov.OvershootGuard()
+    g.set_target(110)
+    g.set_enabled(True)
+    g.update(0, 109)
+    g.update(10, 119)
+    g.clear_brake()
+    assert not g.braked and g.phase == "hold"
 
 
 def test_lid_open_changes_nothing():

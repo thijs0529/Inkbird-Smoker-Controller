@@ -3,6 +3,21 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.25.0
+Second safety review for HACS.
+- 🛡️ **Settings from before a lost Wi-Fi link are not written back.** ISC-027BW: the DP 107
+  frame stops counting as the controller's own when Wi-Fi drops. ISC-029BW: after a lost link,
+  regulation and the pit target are taken from the live data before the next write
+- 🚪 **Lid pause only where regulation surely comes back**: ISC-029BW, and ISC-027BW while
+  Bluetooth is connected (left out for the ISC-028BW and ISC-007BW). A pause only ends when the
+  controller itself reports regulation on; a queued or unconfirmed write doesn't count. It is
+  retried, also without new data, and after 2 minutes you get an alert (always sent, whatever
+  alert types are switched off)
+- 📉 **Anti-overshoot only brakes when regulation is on** (as reported by the controller) and
+  Bluetooth is connected. Switching regulation off yourself, or *Regulation off when done*,
+  clears the brake, so it never switches regulation back on. Releasing the brake also waits for
+  the controller to report regulation on, and is retried
+
 ## 3.24.1
 - 🚪 Lid pause: the paused state is saved right away and again when the integration stops,
   so a reload after an options change straight after a lid opening still switches regulation

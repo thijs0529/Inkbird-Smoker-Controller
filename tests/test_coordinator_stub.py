@@ -119,7 +119,9 @@ def make(model):
     c._lid_paused = False
     c.lid_pause_enabled = True
     c._lid_writing = False
-    c._lid_resume_at = 0.0
+    c._fan_reported = None
+    c._fan_reported_at = 0.0
+    c._resume = {}
     c._stored = {}
 
     async def _save(data):
@@ -334,10 +336,17 @@ def test_027_anti_overshoot_steers_pit_target(monkeypatch):
     c._ble_frame("fff2", struct.pack("<HHHHB", pit_f10, 6000, 6000, 6000, 0) + bytes(11))
     c.hass.run_tasks()
     assert c.guard.phase == "brake" and c.data.fan_on is False
-    # switching it off restores the real target
+    # switching it off restores the real target and switches regulation back on ...
     clock[0] += 60
     asyncio.run(c.async_set_anti_overshoot(False))
-    assert round(c.data.grill_target_c) == 110 and c.data.fan_on is True
+    c.hass.run_tasks()
+    assert round(c.data.grill_target_c) == 110
+    fan_writes = [f for short, f in c._ble.writes if short == "fff1"]
+    assert frames.decode_027_fan(fan_writes[-1])
+    assert c.guard.braked  # ... but the brake is only forgotten once the controller says so
+    c._ble_frame("fff1", frames.encode_027_fan(bytes(20), True))
+    c._run_guard()
+    assert not c.guard.braked
 
 
 def _alerts_module():
@@ -811,16 +820,22 @@ def test_lid_pause_pauses_and_resumes_regulation():
 
     async def write(**kw):
         writes.append(kw)
-        c.data.fan_on = kw["fan_on"]
+        c.data.fan_on = kw["fan_on"]  # our own copy, not a report from the controller
 
     c.async_write_settings = write
     c.data.settings_raw = bytes(121)
     c.data.fan_on = True
+    c._report_fan(True)
+    clock = [100.0]
+    co.time.monotonic = lambda: clock[0]
     tasks = []
     c.hass.async_create_task = tasks.append
     c.async_update_listeners = lambda: None
 
-    def step(lid):
+    def step(lid, report=None):
+        clock[0] += 20
+        if report is not None:
+            c._report_fan(report)
         c.analyzer.lid_open = lid
         c._run_lid_pause()
         while tasks:
@@ -828,16 +843,20 @@ def test_lid_pause_pauses_and_resumes_regulation():
 
     step(True)  # lid opened: regulation paused, but still "on" for the user
     assert writes == [{"fan_on": False}] and c.lid_paused
-    step(True)
+    step(True, report=False)
     assert len(writes) == 1
-    step(False)  # pit recovered: back on by itself
-    assert writes[-1] == {"fan_on": True} and not c.lid_paused
+    step(False)  # pit recovered: switch back on ...
+    assert writes[-1] == {"fan_on": True} and c.lid_paused  # ... not confirmed yet
+    step(False)  # no report yet: tried again
+    assert writes[-1] == {"fan_on": True} and len(writes) == 3 and c.lid_paused
+    step(False, report=True)  # the controller confirms
+    assert not c.lid_paused
     step(True)  # again, and now the user switches it off during the pause
     asyncio.run(c.async_set_regulation(False))
     step(False)
     assert writes[-1] == {"fan_on": False} and not c.lid_paused
     c.lid_pause_enabled = False  # switched off: nothing happens
-    c.data.fan_on = True
+    c._report_fan(True)
     n = len(writes)
     step(True)
     assert len(writes) == n
@@ -908,29 +927,38 @@ def test_diagnostics_hide_the_027_bluetooth_address():
 
 
 def test_lid_pause_is_off_by_default_and_survives_a_restart():
-    c = make("isc029bw")
-    assert c.lid_pause_enabled is True  # the stub switches it on; the real default is below
     from inkbird_smoker import coordinator as real
 
     src = pathlib.Path(real.__file__).read_text()
     assert "self.lid_pause_enabled = False" in src
+    c = make("isc029bw")
+    alerted = []
+    c.config_entry = types.SimpleNamespace(
+        runtime_data=types.SimpleNamespace(
+            alerts=types.SimpleNamespace(regulation_not_back_on=lambda: alerted.append(1))
+        )
+    )
     writes = []
+    fail = {"on": True}
 
     async def write(**kw):
         writes.append(kw)
         if kw["fan_on"] and fail["on"]:
             raise co.HomeAssistantError("not connected")
-        c.data.fan_on = kw["fan_on"]
 
-    fail = {"on": True}
     c.async_write_settings = write
     c.data.settings_raw = bytes(121)
-    c.data.fan_on = True
+    c._report_fan(True)
+    clock = [100.0]
+    co.time.monotonic = lambda: clock[0]
     tasks = []
     c.hass.async_create_task = tasks.append
     c.async_update_listeners = lambda: None
 
-    def step(lid):
+    def step(lid, report=None, dt=20):
+        clock[0] += dt
+        if report is not None:
+            c._report_fan(report)
         c.analyzer.lid_open = lid
         c._run_lid_pause()
         while tasks:
@@ -939,13 +967,38 @@ def test_lid_pause_is_off_by_default_and_survives_a_restart():
     step(True)
     assert c.lid_paused and c._stored["lid_paused"] is True  # stored for a restart
     c.lid_pause_enabled = False  # switched off during the pause: still switched back on
-    c._lid_resume_at = 0
-    step(False)  # switching back on fails ...
-    assert c.lid_paused
-    c._lid_resume_at = 0
+    step(False, report=False)  # switching back on fails ...
+    assert c.lid_paused and not alerted
+    step(False, dt=130)  # ... keeps failing: the user gets an alert, once
+    step(False, dt=20)
+    assert c.lid_paused and alerted == [1]
     fail["on"] = False
-    step(False)  # ... and is tried again
-    assert not c.lid_paused and c.data.fan_on is True and c._stored["lid_paused"] is False
+    step(False)
+    step(False, report=True)  # confirmed by the controller
+    assert not c.lid_paused and c._stored["lid_paused"] is False
+
+
+def test_lid_pause_only_where_regulation_comes_back_for_sure():
+    c = make("isc028bw")
+    assert not c.lid_pause_possible
+    c = make("isc027bw")
+    c._ble.connected = False
+    assert not c.lid_pause_possible
+    c._ble.connected = True
+    assert c.lid_pause_possible
+
+
+def test_lost_wifi_forgets_settings_from_before():
+    c = make("isc027bw")
+    c._wifi = FakeWifi()
+    c._apply_dps({"107": base64.b64encode(FRAME_027).decode()})
+    assert c._dp107_fresh
+    c._apply_wifi(False)
+    assert not c._dp107_fresh and "dp107" not in c.data.ble_raw
+    c = make("isc029bw")
+    c._settings_restored = False
+    c._apply_wifi(False)
+    assert c._settings_restored  # live values first before the next write
 
 
 def test_overshoot_brake_survives_a_restart():
