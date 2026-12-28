@@ -3,6 +3,18 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.25.1
+Follow-up of the second HACS safety review.
+- 🛡️ **Our own Bluetooth write never counts as the controller's confirmation** (ISC-027BW /
+  ISC-007BW). Only the FFF1 frame read back from the controller can end a lid pause or brake;
+  the frame we sent is only shown when nothing could be read back, and never overwrites a real
+  answer
+- 🛡️ **Regulation switched off on purpose stays off**: the last reported state is forgotten
+  before the write, so nothing can pause or brake (and switch it back on afterwards) until the
+  controller has reported again
+- 🔔 **Connection lost during a lid pause or brake**: after 2 minutes the safety alert
+  *Regulation is still off* is sent too, not only the general offline alert
+
 ## 3.25.0
 Second safety review for HACS.
 - 🛡️ **Settings from before a lost Wi-Fi link are not written back.** ISC-027BW: the DP 107

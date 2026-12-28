@@ -231,11 +231,13 @@ class InkbirdBle:
         self._last_attempt = 0.0  # allow immediate reconnect on next advert
         self._on_connected(False)
 
-    async def async_write(self, short: str, frame: bytes) -> None:
+    async def async_write(self, short: str, frame: bytes) -> bool:
+        """Write a frame; True when the controller's answer was read back (and reported)."""
         client = self._client
         if client is None or not client.is_connected:
             raise BleakError("not connected")
         await client.write_gatt_char(uuid(short), frame, response=self._io.write_response)
         # read back so the state reflects what the controller accepted
         if short in self._io.read:
-            await self._read(client, short)
+            return await self._read(client, short)
+        return False

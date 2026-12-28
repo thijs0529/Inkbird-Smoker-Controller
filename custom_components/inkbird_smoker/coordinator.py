@@ -129,6 +129,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         self._lid_writing = False
         # regulation as the controller itself reported it (never our own optimistic copy)
         self._fan_reported: bool | None = None
+        self._offline_since: float | None = None  # both links lost during a pause / brake
+        self._offline_alerted = False
         self._fan_reported_at = 0.0
         # switching regulation back on after a lid pause or a brake: until the controller
         # reports it on. reason -> [first attempt, last attempt, alert sent]
@@ -386,11 +388,21 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
 
     async def async_set_regulation(self, on: bool) -> None:
         """Regulation on / off from the user (or a finished cook): ends a lid pause or brake."""
+        if not on:
+            # switched off on purpose: nothing may pause or brake (and so switch it back on
+            # afterwards) until the controller has reported again, and the pause / brake
+            # ends now, so nothing switches it back on during the write either
+            self._fan_reported = None
+            await self._end_pause_and_brake()
         await self.async_write_settings(fan_on=on)
+        if on:
+            await self._end_pause_and_brake()
+
+    async def _end_pause_and_brake(self) -> None:
         self._set_lid_paused(False)
         self._resume.clear()
         if self.guard.braked:
-            # switched off on purpose: the brake must never switch it back on
+            # the brake must never switch regulation back on after this
             self.guard.clear_brake()
             await self._guard_store.async_save(self.guard.as_dict())
 
@@ -474,6 +486,24 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         # also without new data (link lost): keep trying to switch regulation back on
         self._run_guard()
         self._run_lid_pause()
+        self._check_offline_pause()
+
+    @callback
+    def _check_offline_pause(self) -> None:
+        """Both links lost during a lid pause or brake: no temperatures, so the pause can't
+        end and regulation may stay off. Send the safety alert after LID_RESUME_ALERT s."""
+        if self.data.available or not (self._lid_paused or self.guard.braked):
+            self._offline_since = None
+            return
+        now = time.monotonic()
+        if self._offline_since is None:
+            self._offline_since, self._offline_alerted = now, False
+        elif not self._offline_alerted and now - self._offline_since >= LID_RESUME_ALERT:
+            self._offline_alerted = True
+            runtime = getattr(self.config_entry, "runtime_data", None)
+            if (alerts := getattr(runtime, "alerts", None)) is not None:
+                alerts.regulation_not_back_on(offline=True)
+            _LOGGER.warning("Connection lost during a lid pause or brake; the user was alerted")
 
     @callback
     def _after_analysis(self, finished: bool) -> None:
@@ -696,10 +726,13 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if not self._ble.connected:
             raise HomeAssistantError(f"The {self.model.name} is not connected via Bluetooth")
         try:
-            await self._ble.async_write(short, frame)
+            read_back = await self._ble.async_write(short, frame)
         except Exception as err:
             raise HomeAssistantError(f"Bluetooth write failed: {err}") from err
-        self._ble_frame(short, frame)
+        if not read_back:
+            # no answer read back: show what we sent, but it is not the controller's report,
+            # so it never confirms regulation on (and never overwrites a real answer)
+            self._ble_frame(short, frame, ours=True)
 
     async def _write_tuya_frames(
         self,
@@ -899,7 +932,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         )
 
     @callback
-    def _ble_frame(self, short: str, frame: bytes) -> None:
+    def _ble_frame(self, short: str, frame: bytes, *, ours: bool = False) -> None:
+        """A frame read from the controller, or (ours=True) one we just sent ourselves."""
         family = self.model.family
         state = self.data
         if family == FAMILY_TUYA_FRAMES:
@@ -924,7 +958,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             elif short == "fff1" and (fan := frames.decode_027_fan(frame)) is not None:
                 state.ble_raw["fff1"] = frame[:20]
                 state.fan_on = fan
-                self._report_fan(fan)
+                if not ours:
+                    self._report_fan(fan)
             elif short == "fff3":
                 targets = frames.decode_027_targets(frame)
                 if targets:
@@ -935,7 +970,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             elif short == "fff1" and (fan := frames.decode_007_fan(frame)) is not None:
                 state.ble_raw["fff1"] = frame[:20]
                 state.fan_on = fan
-                self._report_fan(fan)
+                if not ours:
+                    self._report_fan(fan)
             elif short == "fff3":
                 targets = frames.decode_007_targets(frame)
                 if targets:

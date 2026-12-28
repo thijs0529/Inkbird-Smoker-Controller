@@ -470,12 +470,17 @@ class AlertManager:
         return device.id if device else None
 
     @callback
-    def regulation_not_back_on(self) -> None:
+    def regulation_not_back_on(self, *, offline: bool = False) -> None:
         """Regulation was paused by Home Assistant and is not confirmed back on."""
+        reason = (
+            "lost the connection to the controller during a lid pause or brake, so it can't "
+            "switch automatic regulation back on"
+            if offline
+            else "could not switch automatic regulation back on after a lid pause or brake"
+        )
         self._fire(
             "⚠️ Regulation is still off",
-            "Home Assistant could not switch automatic regulation back on after a lid "
-            "pause or brake. Check the controller, or the fire may go out.",
+            f"Home Assistant {reason}. Check the controller, or the fire may go out.",
             critical=True,
             tag="regulation",
             kind=KIND_SAFETY,

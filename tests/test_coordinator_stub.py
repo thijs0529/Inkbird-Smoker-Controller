@@ -122,6 +122,8 @@ def make(model):
     c._fan_reported = None
     c._fan_reported_at = 0.0
     c._resume = {}
+    c._offline_since = None
+    c._offline_alerted = False
     c._stored = {}
 
     async def _save(data):
@@ -1009,3 +1011,105 @@ def test_overshoot_brake_survives_a_restart():
     g2 = overshoot.OvershootGuard()
     g2.load(g.as_dict())
     assert g2.braked is True
+
+
+class ReadBackBle(FakeBle):
+    """Bluetooth like the real one: after a write the controller's FFF1 answer is read back."""
+
+    def __init__(self, coordinator, answer_on):
+        super().__init__()
+        self.c, self.answer_on, self.read_ok = coordinator, answer_on, True
+
+    async def async_write(self, short, frame):
+        self.writes.append((short, frame))
+        if short != "fff1" or not self.read_ok:
+            return False
+        self.c._ble_frame("fff1", frames.encode_027_fan(bytes(20), self.answer_on))
+        return True
+
+
+def _alerting(c):
+    alerted = []
+    c.config_entry = types.SimpleNamespace(
+        runtime_data=types.SimpleNamespace(
+            alerts=types.SimpleNamespace(regulation_not_back_on=lambda **k: alerted.append(k))
+        )
+    )
+    return alerted
+
+
+def test_027_own_bluetooth_write_never_confirms_regulation_on(monkeypatch):
+    """Through _ble_write: only the controller's read-back can end a brake."""
+    c = make("isc027bw")
+    c._ble = ble = ReadBackBle(c, answer_on=False)
+    alerted = _alerting(c)
+    clock = [1000.0]
+    monkeypatch.setattr(co.time, "monotonic", lambda: clock[0])
+    c._ble_frame("fff1", frames.encode_027_fan(bytes(20), False))  # braked: regulation off
+    c.guard.braked = True  # e.g. braked before a restart, brake phase over
+
+    def step(dt=20):
+        clock[0] += dt
+        c._run_guard()
+        c.hass.run_tasks()
+
+    step()  # switched back on; the controller answers: still off
+    assert frames.decode_027_fan(ble.writes[-1][1]) is True
+    assert c.data.fan_on is False and c._fan_reported is False  # answer not overwritten
+    step()
+    assert c.guard.braked and len(ble.writes) == 2  # retried
+    ble.read_ok = False  # read-back fails: our own frame is shown but confirms nothing
+    step()
+    assert c.data.fan_on is True and c._fan_reported is False and c.guard.braked
+    step(dt=130)
+    assert alerted == [{}] and c.guard.braked  # still not confirmed: the user is alerted
+    ble.read_ok, ble.answer_on = True, True
+    step()  # the controller reports regulation on
+    step()
+    assert not c.guard.braked and alerted == [{}]
+
+
+def test_switched_off_on_purpose_is_never_paused_or_braked_back_on():
+    c = make("isc027bw")
+    c._ble_frame("fff1", frames.encode_027_fan(bytes(20), True))
+    c._ble_frame("fff3", frames.encode_027_targets(bytes(20), pit_target_c=110))
+    c.guard.set_target(110)
+    c.guard.set_enabled(True)
+    c.guard.update(0, 109)
+    seen = []
+
+    async def write(**kw):  # over Wi-Fi: no report from the controller for a while
+        seen.append((kw, c._fan_reported))
+
+    c.async_write_settings = write
+    asyncio.run(c.async_set_regulation(False))
+    assert seen == [({"fan_on": False}, None)]  # reset before the write
+    # pit 8+ °C above target, lid open: still no brake and no lid pause
+    pit_f10 = round((125 * 1.8 + 32) * 10)
+    c.analyzer.lid_open = True
+    c._ble_frame("fff2", struct.pack("<HHHHB", pit_f10, 6000, 6000, 6000, 0) + bytes(11))
+    c.hass.run_tasks()
+    c._run_lid_pause()
+    c.hass.run_tasks()
+    assert not c.guard.braked and not c.lid_paused and len(seen) == 1
+
+
+def test_safety_alert_when_both_links_drop_during_a_pause(monkeypatch):
+    c = make("isc029bw")
+    alerted = _alerting(c)
+    clock = [1000.0]
+    monkeypatch.setattr(co.time, "monotonic", lambda: clock[0])
+    c._lid_paused = True
+    c.data.wifi_connected = c.data.ble_connected = False
+    c._check_offline_pause()
+    clock[0] += 60
+    c._check_offline_pause()
+    assert alerted == []
+    clock[0] += 61
+    c._check_offline_pause()
+    clock[0] += 60
+    c._check_offline_pause()
+    assert alerted == [{"offline": True}]  # once
+    c.data.ble_connected = True  # back: the normal resume (with its own alert) takes over
+    c._check_offline_pause()
+    assert c._offline_since is None
