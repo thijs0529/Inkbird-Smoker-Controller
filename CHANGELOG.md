@@ -3,6 +3,24 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.24.0
+Safety review for HACS: everything written to a controller on a lit fire.
+- 🛡️ **ISC-027BW over Wi-Fi never writes settings it didn't get from the controller.** The
+  built-in frame from another unit is gone, and so is the DP 107 frame from storage. A write
+  over Wi-Fi only happens on top of a DP 107 the controller sent in this session; otherwise the
+  Bluetooth write is used (it starts from frames read from the controller), or you get an error
+- 🛡️ **ISC-029BW:** a settings frame restored after a restart takes regulation and the pit target
+  from what the controller reports live, so a write can't put old values back
+- 🚪 **Lid pause is off by default**, and the switch is there for every model. When it is on,
+  the paused state is stored (a restart during a pause still switches regulation back on), and
+  switching back on is retried until it works (a failed attempt is logged as a warning)
+- 📉 **Anti-overshoot:** the brake is kept over a restart, and releasing it is retried until it
+  works, so the fan can't stay off
+- 🔒 **ISC-007BW:** the *Fan mode* select and *Fixed fan speed* number are left out until an owner
+  has confirmed them on a lit fire; the normal regulation switch takes their place. A fixed speed
+  is never guessed
+- 🔒 **Diagnostics:** the Bluetooth address in the ISC-027BW DP 107 frame is blanked
+
 ## 3.23.0
 - 📶 **ISC-027BW over Wi-Fi.** Temperatures (DP 101), probe presence (DP 108), pit target and
   regulation (DP 107, written back with its CRC) now also work over Wi-Fi, so the controller

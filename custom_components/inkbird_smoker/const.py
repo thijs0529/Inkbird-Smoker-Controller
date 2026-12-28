@@ -49,6 +49,7 @@ OPT_ALERT_KINDS = "alert_kinds"
 PHONES_ONLY_KINDS = {"stall", "cook"}
 
 DEFAULT_NEAR_DONE_OFFSET = 5
+LID_RESUME_RETRY = 15  # s between attempts to switch regulation back on after a lid pause
 DEFAULT_PIT_DEVIATION = 15
 DEFAULT_PIT_DEVIATION_MINUTES = 5
 DEFAULT_OFFLINE_MINUTES = 2

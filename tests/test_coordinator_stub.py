@@ -118,6 +118,12 @@ def make(model):
     c._written = None
     c._lid_paused = False
     c.lid_pause_enabled = True
+    c._lid_writing = False
+    c._lid_resume_at = 0.0
+    c._stored = {}
+    c._store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn())
+    c._settings_restored = False
+    c._dp107_fresh = False
     c._settings_reported = co.asyncio.Event()
     c._ble = FakeBle()
     c.analyzer = co.CookAnalyzer(co.MEAT_PROBES)
@@ -493,11 +499,20 @@ def test_007_falls_back_to_bluetooth_without_wifi():
 def test_007_fan_mode_is_clear():
     c = make("isc007bw")
     c._wifi = FakeWifi()
-    assert c.has_fan_mode
+    # the fan mode entities are left out until confirmed on hardware; the logic stays
+    assert not c.has_fan_mode
     c._apply_dps({"106": 1, "111": 30})
     assert c.fan_mode == "automatic"  # regulating, even though a speed is stored
     asyncio.run(c.async_set_fan_mode("fixed"))
     assert c._wifi.sent[-1] == {"106": 0, "111": 30} and c.fan_mode == "fixed"
+    c.data.fan_speed_setting = None
+    try:  # never a guessed speed on a lit fire
+        asyncio.run(c.async_set_fan_mode("fixed"))
+    except co.HomeAssistantError:
+        pass
+    else:
+        raise AssertionError("fixed speed without a known speed")
+    c.data.fan_speed_setting = 30
     asyncio.run(c.async_set_fan_mode("off"))
     assert c._wifi.sent[-1] == {"106": 0, "111": 0} and c.fan_mode == "off"
     asyncio.run(c.async_set_fan_mode("automatic"))
@@ -537,9 +552,7 @@ def test_diagnostics_hide_secrets():
     assert secret not in text and "192.168.2.26" not in text and "bfxyz" not in text
     assert "mobile_app_x" not in text
     assert out["model"]["key"] == "isc007bw" and out["raw"]["wifi_dps"]["101"] == 10750
-    assert (
-        round(out["state"]["probes_c"][0], 1) == 107.5 and out["state"]["fan_mode"] == "automatic"
-    )
+    assert round(out["state"]["probes_c"][0], 1) == 107.5 and out["state"]["fan_mode"] is None
 
 
 def test_029_without_settings_explains_and_greys_out():
@@ -827,27 +840,32 @@ def test_lid_pause_pauses_and_resumes_regulation():
 
 
 # --- ISC-027BW over Wi-Fi (frames from a real unit, contributed by Tberens82) ---
+FRAME_027 = bytes.fromhex(
+    "010000000000220b0c1758160c170c17feff581600000000010100000000000000004924040902b61900"
+)
+
+
 def _d027():
     from inkbird_smoker import dps027
 
     return dps027
 
 
-def test_027wifi_template_is_a_valid_frame():
-    s = _d027().decode_settings(base64.b64encode(_d027().TEMPLATE).decode())
+def test_027wifi_real_frame_decodes():
+    s = _d027().decode_settings(base64.b64encode(FRAME_027).decode())
     assert s is not None and s.fan_on is True
     assert round(s.pit_target_c, 1) == 140.6
 
 
 def test_027wifi_write_round_trip_keeps_the_rest():
-    value = _d027().encode_settings(_d027().TEMPLATE, fan_on=False, pit_target_c=110)
+    value = _d027().encode_settings(FRAME_027, fan_on=False, pit_target_c=110)
     s = _d027().decode_settings(value)
     assert s is not None and s.fan_on is False and round(s.pit_target_c) == 110
-    assert s.raw[8:40] == _d027().TEMPLATE[8:40]
+    assert s.raw[8:40] == FRAME_027[8:40]
 
 
 def test_027wifi_bad_crc_is_ignored():
-    raw = bytearray(_d027().TEMPLATE)
+    raw = bytearray(FRAME_027)
     raw[6] ^= 1
     assert _d027().decode_settings(base64.b64encode(bytes(raw)).decode()) is None
 
@@ -855,3 +873,82 @@ def test_027wifi_bad_crc_is_ignored():
 def test_027wifi_missing_probes():
     assert _d027().missing_probes(0x0E00) == [False, True, True, True]
     assert _d027().missing_probes("x") is None
+
+
+def test_027wifi_never_writes_without_the_controllers_own_frame():
+    c = make("isc027bw")
+    c._wifi = FakeWifi()
+    c._ble.connected = False
+    assert not c.can_write_settings
+    try:
+        asyncio.run(c.async_write_settings(fan_on=True))
+    except co.HomeAssistantError:
+        pass
+    else:
+        raise AssertionError("wrote without a frame from the controller")
+    assert c._wifi.sent == []
+    c._apply_dps({"107": base64.b64encode(FRAME_027).decode()})  # the controller sends it
+    assert c.can_write_settings
+    asyncio.run(c.async_write_settings(fan_on=False))
+    sent = _d027().decode_settings(c._wifi.sent[-1]["107"])
+    assert sent.fan_on is False and round(sent.pit_target_c, 1) == 140.6
+
+
+def test_diagnostics_hide_the_027_bluetooth_address():
+    from inkbird_smoker import diagnostics
+
+    clean = diagnostics._no_address("dp107", FRAME_027)
+    assert clean[:34] == FRAME_027[:34] and clean[34:] == bytes(8)
+    dps = diagnostics._dps_without_address({"107": base64.b64encode(FRAME_027).decode()})
+    assert base64.b64decode(dps["107"])[34:] == bytes(8)
+
+
+def test_lid_pause_is_off_by_default_and_survives_a_restart():
+    c = make("isc029bw")
+    assert c.lid_pause_enabled is True  # the stub switches it on; the real default is below
+    from inkbird_smoker import coordinator as real
+
+    src = pathlib.Path(real.__file__).read_text()
+    assert "self.lid_pause_enabled = False" in src
+    writes = []
+
+    async def write(**kw):
+        writes.append(kw)
+        if kw["fan_on"] and fail["on"]:
+            raise co.HomeAssistantError("not connected")
+        c.data.fan_on = kw["fan_on"]
+
+    fail = {"on": True}
+    c.async_write_settings = write
+    c.data.settings_raw = bytes(121)
+    c.data.fan_on = True
+    tasks = []
+    c.hass.async_create_task = tasks.append
+    c.async_update_listeners = lambda: None
+
+    def step(lid):
+        c.analyzer.lid_open = lid
+        c._run_lid_pause()
+        while tasks:
+            asyncio.run(tasks.pop(0))
+
+    step(True)
+    assert c.lid_paused and c._stored["lid_paused"] is True  # stored for a restart
+    c.lid_pause_enabled = False  # switched off during the pause: still switched back on
+    c._lid_resume_at = 0
+    step(False)  # switching back on fails ...
+    assert c.lid_paused
+    c._lid_resume_at = 0
+    fail["on"] = False
+    step(False)  # ... and is tried again
+    assert not c.lid_paused and c.data.fan_on is True and c._stored["lid_paused"] is False
+
+
+def test_overshoot_brake_survives_a_restart():
+    from inkbird_smoker import overshoot
+
+    g = overshoot.OvershootGuard()
+    g.braked = True
+    g2 = overshoot.OvershootGuard()
+    g2.load(g.as_dict())
+    assert g2.braked is True

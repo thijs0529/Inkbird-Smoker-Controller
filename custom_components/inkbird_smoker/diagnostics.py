@@ -6,6 +6,7 @@ The local key, Tuya keys, IP and Bluetooth address are removed.
 
 from __future__ import annotations
 
+import base64
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -76,8 +77,8 @@ async def async_get_config_entry_diagnostics(
             "probe_docked": d.probe_docked,
         },
         "raw": {
-            "wifi_dps": d.raw_dps,
-            "bluetooth": {k: v.hex() for k, v in d.ble_raw.items()},
+            "wifi_dps": _dps_without_address(d.raw_dps),
+            "bluetooth": {k: _no_address(k, v).hex() for k, v in d.ble_raw.items()},
             "bluetooth_live": d.raw_ble_live.hex() if d.raw_ble_live else None,
             "settings_frame": d.settings_raw.hex() if d.settings_raw else None,
         },
@@ -87,3 +88,20 @@ async def async_get_config_entry_diagnostics(
             "preset": rt.preset,
         },
     }
+
+
+def _no_address(key: str, frame: bytes) -> bytes:
+    """ISC-027BW DP 107 holds the controller's Bluetooth address (34-39): blank it + CRC."""
+    if key != "dp107" or len(frame) < 42:
+        return frame
+    return frame[:34] + bytes(8)
+
+
+def _dps_without_address(dps: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not dps or not isinstance(dps.get("107"), str):
+        return dps
+    try:
+        raw = base64.b64decode(dps["107"])
+    except ValueError:
+        return {**dps, "107": "**REDACTED**"}
+    return {**dps, "107": base64.b64encode(_no_address("dp107", raw)).decode()}

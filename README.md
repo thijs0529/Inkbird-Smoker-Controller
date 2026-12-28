@@ -41,7 +41,7 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 🔔 Alerts on your phone when the meat is done
 - ⏱️ Time to done, per probe
 - 🧱 Stall alert, so you know when to wrap
-- 🚪 Lid open: no false alerts, and no overshoot afterwards
+- 🚪 Lid open: no false alerts, and optionally no overshoot afterwards
 - 📟 The controller beeps too, and its button stops all alerts
 - 🍖 Presets: pit and meat target in one tap
 - 📱 Live Activity / Live Update on phones
@@ -153,7 +153,10 @@ Good to know:
 2. Add the integration and choose **ISC-027BW**.
 3. Choose **Bluetooth only**, or **Smart Life app login** for Bluetooth + Wi-Fi.
 
-Probe alarms on the controller work over Bluetooth only.
+Probe alarms on the controller work over Bluetooth only. Over Wi-Fi alone, the pit target and
+regulation can be changed once the controller has sent its own settings (it does that when a
+setting changes, so change the pit target once on the controller or in the app). Home Assistant
+never writes settings it didn't get from the controller itself.
 
 <details>
 <summary>📉 Anti-overshoot (experimental)</summary>
@@ -192,8 +195,11 @@ controller currently has. Pit-deviation alerts use your target.
 - **Bluetooth only:** close the INKBIRD app, add the integration, choose **ISC-007BW**
   and **Bluetooth only**.
 
-🧪 Wi-Fi is untested on a real ISC-007BW. Over Wi-Fi the fan has a **Fan mode**
-(automatic, fixed speed or off) instead of a switch.
+🧪 Wi-Fi is untested on a real ISC-007BW.
+
+A fixed fan speed (regulation off, DP 106, plus a blower speed, DP 111) is **left out** until an
+owner has confirmed on a lit fire what the controller does with it. Please report the model,
+firmware and what you saw in a [test report](https://github.com/thijs0529/Inkbird-Smoker-Controller/issues/new/choose).
 
 </details>
 
@@ -273,8 +279,7 @@ automation:
 |---|---|---|
 | Pit, Probe 1–N | Sensor | all |
 | Pit target | Sensor + Number | all |
-| Automatic regulation | Switch | all except 007 over Wi-Fi — starts / stops the automatic mode |
-| Fan mode | Select | 007 over Wi-Fi — *Automatic (regulation)* · *Fixed speed (no regulation)* · *Off* (🧪 untested) |
+| Automatic regulation | Switch | all — starts / stops the automatic mode |
 | Fan output | Sensor | all — what the fan does now (read only) |
 | Probe N target | Number | all |
 | Probe N done at | Sensor | all |
@@ -288,9 +293,8 @@ automation:
 | Alerts · Stop alarm | Switch · Button | all |
 | Probe N target on controller | Number | 029 · 027 · 007 — follows the probe target, 0 = off (029: all four confirmed) |
 | Controller beeping | Binary sensor | 029 — on while the controller itself beeps |
-| Pause regulation when the lid opens | Switch | regulation models — on by default: no blowing while the lid is open, back on by itself once the pit has recovered |
+| Pause regulation when the lid opens | Switch | all — **off by default**. When on: no blowing while the lid is open, back on by itself once the pit has recovered (also after a restart, retried until it works) |
 | Regulation off when done | Switch | all except 028 — fan stops once every probe reached its target |
-| Fixed fan speed (no regulation) | Number | 007 over Wi-Fi — sets *Fan mode* to fixed (🧪 untested) |
 | Anti-overshoot (experimental) | Switch + Sensor | 027 |
 | Probe 3/4 battery · in charger | Sensor · Binary sensor | 029 |
 | Connection · Online · Raw data | Diagnostic | all |
@@ -570,7 +574,7 @@ Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/
 - [ ] ISC-029BW: everything over Bluetooth only, without Wi-Fi once
 - [ ] ISC-028BW: probe alarms on the controller, *Regulation off when done*, Bluetooth
 - [ ] ISC-027BW: probe alarms over Wi-Fi
-- [ ] ISC-007BW: confirm Bluetooth, Wi-Fi and fixed fan speed on a real unit
+- [ ] ISC-007BW: confirm Bluetooth and Wi-Fi on a real unit, then the fixed fan speed
 - [ ] Fixed fan speed for the other models
 - [ ] Anti-overshoot: tune on real cooks, then offer it for the other models
 

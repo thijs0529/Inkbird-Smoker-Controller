@@ -31,8 +31,8 @@ async def async_setup_entry(
         # ISC-028BW: regulation can be unknown / not switchable there, so this must not look
         # like it guards the cook
         entities.append(StopWhenDoneSwitch(rt))
-        if not rt.coordinator.has_fan_mode:
-            entities.append(LidPauseSwitch(rt))
+    # the lid pause runs for every model, so every model gets the switch (off by default)
+    entities.append(LidPauseSwitch(rt))
     if not rt.coordinator.has_fan_mode:
         # models without a fixed fan speed: automatic regulation on/off
         entities.insert(0, RegulationSwitch(rt))
@@ -263,7 +263,7 @@ class LidPauseSwitch(InkbirdEntity, SwitchEntity, RestoreEntity):
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         if (last := await self.async_get_last_state()) is not None:
-            self.coordinator.lid_pause_enabled = last.state != "off"
+            self.coordinator.lid_pause_enabled = last.state == "on"
 
     @property
     def available(self) -> bool:

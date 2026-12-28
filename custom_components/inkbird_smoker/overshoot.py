@@ -108,6 +108,8 @@ class OvershootGuard:
             return GuardAction()
         if lid_open:
             return GuardAction()  # the dip is not the fire; change nothing
+        if self.braked and self.phase != PHASE_BRAKE:
+            self.phase = PHASE_BRAKE  # braked before a restart: still braking
         t = self.target
         action = GuardAction()
 
@@ -185,13 +187,19 @@ class OvershootGuard:
 
     # --- persistence --------------------------------------------------------
     def as_dict(self) -> dict[str, Any]:
-        return {"offset": self.offset, "last_overshoot": self.last_overshoot}
+        # braked is kept, so a restart during a brake still lets the fan go again
+        return {
+            "offset": self.offset,
+            "last_overshoot": self.last_overshoot,
+            "braked": self.braked,
+        }
 
     def load(self, data: dict[str, Any] | None) -> None:
         if not data:
             return
         self.offset = float(data.get("offset", DEFAULT_OFFSET))
         self.last_overshoot = data.get("last_overshoot")
+        self.braked = bool(data.get("braked", False))
 
     def attributes(self) -> dict[str, Any]:
         return {

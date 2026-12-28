@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import contextlib
 import struct
 from dataclasses import dataclass
 
@@ -27,11 +26,6 @@ PRODUCT_ID = "kw0ar2i1ftgjkmnh"
 DP_LIVE, DP_SETTINGS, DP_PROBES = "101", "107", "108"
 DP_LIST = [101, 107, 108]
 SETTINGS_LEN = 42
-# A real frame (regulation on, 140.6 °C, no probe alarms). Used as the base for a write until
-# the controller has sent its own (it only sends DP 107 when a setting changes).
-TEMPLATE = bytes.fromhex(
-    "010000000000220b0c1758160c170c17feff581600000000010100000000000000004924040902b61900"
-)
 
 
 def _b64(value: object) -> bytes | None:
@@ -78,16 +72,6 @@ def encode_settings(
         struct.pack_into("<H", payload, 6, max(680, min(5720, frames.c_to_f10(pit_target_c))))
     struct.pack_into("<H", payload, 40, frames.crc16_modbus(bytes(payload[:40])))
     return base64.b64encode(bytes(payload)).decode()
-
-
-def template(ble_address: str | None, fan_on: bool | None) -> bytes:
-    payload = bytearray(TEMPLATE)
-    if ble_address:
-        with contextlib.suppress(ValueError):
-            payload[34:40] = bytes.fromhex(ble_address.replace(":", ""))
-    if fan_on is not None:
-        payload[0] = 1 if fan_on else 0
-    return bytes(payload)
 
 
 def missing_probes(value: object) -> list[bool] | None:
