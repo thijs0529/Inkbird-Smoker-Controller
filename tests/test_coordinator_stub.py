@@ -121,7 +121,11 @@ def make(model):
     c._lid_writing = False
     c._lid_resume_at = 0.0
     c._stored = {}
-    c._store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn())
+
+    async def _save(data):
+        c._saved = data
+
+    c._store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn(), async_save=_save)
     c._settings_restored = False
     c._dp107_fresh = False
     c._settings_reported = co.asyncio.Event()

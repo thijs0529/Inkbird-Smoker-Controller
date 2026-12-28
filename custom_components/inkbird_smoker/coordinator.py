@@ -213,6 +213,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
             self._unsub_tick = None
         await self._cook_store.async_save(self.analyzer.as_dict())
         await self._guard_store.async_save(self.guard.as_dict())
+        # also on a reload (options change), not only when Home Assistant stops
+        await self._store.async_save(dict(self._stored))
         await self._ble.async_stop()
         if self._wifi:
             await self.hass.async_add_executor_job(self._wifi.stop)
@@ -271,7 +273,8 @@ class InkbirdCoordinator(DataUpdateCoordinator[InkbirdState]):
         if paused != self._lid_paused:
             self._lid_paused = paused
             self._stored["lid_paused"] = paused
-            self._save_store()
+            # right away, not delayed: a restart or reload just after must still see it
+            self.hass.async_create_task(self._store.async_save(dict(self._stored)))
 
     @callback
     def _run_lid_pause(self) -> None:

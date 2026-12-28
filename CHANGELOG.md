@@ -3,6 +3,11 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.24.1
+- 🚪 Lid pause: the paused state is saved right away and again when the integration stops,
+  so a reload after an options change straight after a lid opening still switches regulation
+  back on
+
 ## 3.24.0
 Safety review for HACS: everything written to a controller on a lit fire.
 - 🛡️ **ISC-027BW over Wi-Fi never writes settings it didn't get from the controller.** The
