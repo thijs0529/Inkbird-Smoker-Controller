@@ -713,6 +713,7 @@ def test_done_alert_once_per_target_and_regulation_off():
             async_write_settings=write_settings,
             async_set_regulation=lambda on: write_settings(fan_on=on),
             lid_paused=False,
+            guard=types.SimpleNamespace(braked=False),
         ),
     )
     m._near_latched, m._done_latched = [False] * 4, [False] * 4
@@ -1113,3 +1114,55 @@ def test_safety_alert_when_both_links_drop_during_a_pause(monkeypatch):
     c.data.ble_connected = True  # back: the normal resume (with its own alert) takes over
     c._check_offline_pause()
     assert c._offline_since is None
+
+
+def test_cook_done_during_a_brake_switches_regulation_off_for_good():
+    """Regulation off when done, with the last probe done during an anti-overshoot brake."""
+    _alerts, m, _events, _calls = _manager()
+    c = make("isc027bw")
+    c._ble = ble = ReadBackBle(c, answer_on=True)
+    m.runtime = types.SimpleNamespace(
+        alerts_enabled=True,
+        stop_when_done=True,
+        preset=None,
+        probe_targets=[70.0, None, None, None],
+        coordinator=c,
+    )
+    m._near_latched, m._done_latched = [False] * 4, [False] * 4
+    m._latched_for, m._cook_done = [None] * 4, False
+    m._near_armed = [False] * 4
+    m._done_store = types.SimpleNamespace(async_delay_save=lambda fn, delay: fn())
+    m._stalled = [False] * 4
+    m._done_tasks = [None] * 4
+    m.entry.async_create_background_task = lambda hass, coro, name: coro.close()
+    tasks = []
+    m.hass.async_create_task = c.hass.async_create_task = tasks.append
+
+    def run():
+        while tasks:
+            asyncio.run(tasks.pop(0))
+
+    def frame(pit_c, probe_c):
+        f10 = [round((t * 1.8 + 32) * 10) for t in (pit_c, probe_c)]
+        c._ble_frame("fff2", struct.pack("<HHHHB", *f10, 6000, 6000, 0) + bytes(11))
+        run()
+        with contextlib.suppress(AttributeError):  # later checks need more stubs
+            m._evaluate()
+        run()
+
+    c._ble_frame("fff1", frames.encode_027_fan(bytes(20), True))
+    c._ble_frame("fff3", frames.encode_027_targets(bytes(20), pit_target_c=110))
+    c.guard.set_target(110)
+    c.guard.set_enabled(True)
+    c.guard.update(0, 109)
+    frame(109, 60)
+    ble.answer_on = False  # the brake: the controller reports regulation off
+    frame(125, 69)
+    assert c.guard.braked and c.data.fan_on is False
+    frame(124, 71)  # the last probe is done during the brake
+    assert frames.decode_027_fan(ble.writes[-1][1]) is False and not c.guard.braked
+    n = len(ble.writes)
+    frame(111, 72)  # pit back within 2 °C of its target: nothing switches regulation on
+    frame(110, 72)
+    assert all(frames.decode_027_fan(f) is False for s, f in ble.writes[n:] if s == "fff1")
+    assert c.data.fan_on is False

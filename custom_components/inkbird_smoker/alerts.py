@@ -332,7 +332,12 @@ class AlertManager:
         )
         if done and not self._cook_done:
             self._cook_done = True
-            if rt.stop_when_done and (data.fan_on or rt.coordinator.lid_paused):
+            # also during a lid pause or an anti-overshoot brake: the fan is off then, but
+            # Home Assistant would switch regulation back on afterwards
+            coordinator = rt.coordinator
+            if rt.stop_when_done and (
+                data.fan_on or coordinator.lid_paused or coordinator.guard.braked
+            ):
                 self.hass.async_create_task(self._regulation_off())
         elif not done:
             self._cook_done = False

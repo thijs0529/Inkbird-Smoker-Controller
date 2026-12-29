@@ -3,6 +3,12 @@
 All notable changes. Versions follow [semantic versioning](https://semver.org); entity IDs
 and settings are kept across updates (see README → Updates).
 
+## 3.25.2
+- 🛡️ **Regulation off when done also during an anti-overshoot brake.** If the last probe was
+  done while the guard braked (fan off, no lid pause), the switch-off was skipped and the brake
+  later switched regulation back on, on a finished cook. It now also acts during a brake, which
+  clears the brake for good
+
 ## 3.25.1
 Follow-up of the second HACS safety review.
 - 🛡️ **Our own Bluetooth write never counts as the controller's confirmation** (ISC-027BW /
