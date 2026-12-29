@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz/docs/faq/custom_repositories"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg" alt="HACS"></a>
+  <a href="https://github.com/hacs/default"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <a href="https://github.com/thijs0529/Inkbird-Smoker-Controller/releases"><img src="https://img.shields.io/github/v/release/thijs0529/Inkbird-Smoker-Controller" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT"></a>
   <a href="https://community.home-assistant.io/t/inkbird-smoker-controller-local-integration-for-isc-029bw-isc-028-bw-isc-027bw-and-isc-007bw-hacs/1040013"><img src="https://img.shields.io/badge/Forum-Home%20Assistant-41BDF5.svg" alt="Forum"></a>
@@ -47,6 +47,8 @@ Primo, Vision Grill, Weber and other kamado and charcoal grills.</sub>
 - 📱 Live Activity / Live Update on phones
 - 📒 Cook log
 - 📡 Local, no cloud while cooking
+- 🛡️ Safe on a lit fire: only writes settings the controller sent itself, and a pause only
+  ends when the controller confirms regulation is back on
 
 ## 📸 Screenshots
 
@@ -75,7 +77,10 @@ with the diagnostics file helps a lot.
 
 ## 📦 Install
 
-1. Click **Open in HACS** above and **Download**.
+The integration is in the default HACS store (since December 2026).
+
+1. Open **HACS**, search for **Inkbird Smoker Controller** and click **Download**
+   (or use the **Open in HACS** button above).
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services**. Your controller shows up as *Discovered*,
    or use **Add integration → Inkbird Smoker Controller**.
@@ -85,13 +90,12 @@ For Bluetooth you need a Bluetooth adapter on the Home Assistant host, or an
 Shelly devices don't work for this.
 
 <details>
-<summary>Install without the button</summary>
+<summary>Added it as a custom repository before?</summary>
 
 <br>
 
-1. HACS → **⋮ → Custom repositories**
-2. URL `thijs0529/Inkbird-Smoker-Controller`, category **Integration** → **Add**
-3. Search **Inkbird Smoker Controller** → **Download**, then restart
+Nothing to do: updates keep coming. You can remove the custom repository entry
+(HACS → **⋮ → Custom repositories**) without losing anything.
 
 </details>
 
@@ -337,12 +341,12 @@ automation:
   - alias: Update Inkbird Smoker Controller automatically
     triggers:
       - trigger: state
-        entity_id: update.inkbird_smoker_controller_update
+        entity_id: update.inkbird_smoker_controller
         to: "on"
     actions:
       - action: update.install
         target:
-          entity_id: update.inkbird_smoker_controller_update
+          entity_id: update.inkbird_smoker_controller
       - action: homeassistant.restart
 ```
 
@@ -566,6 +570,8 @@ Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/
 - [x] ISC-028BW: temperatures, fan output, pit target and regulation over Wi-Fi
 - [x] ISC-027BW: Wi-Fi — by [Tberens82](https://github.com/Tberens82)
 - [x] Pause regulation while the lid is open (no overshoot on a kamado)
+- [x] In the default HACS store, after a safety review of everything that writes to the
+  controller during a cook (3.24–3.25)
 
 **Next**
 
