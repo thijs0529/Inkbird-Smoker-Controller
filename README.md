@@ -551,7 +551,7 @@ Wi-Fi (Tuya 3.3, product `kw0ar2i1ftgjkmnh`), by [Tberens82](https://github.com/
 | ✅ Entities | Unique IDs, translated names and states, icons per state, unavailable when offline |
 | ✅ Automations | Device triggers, blueprint, events |
 | ✅ Support | Diagnostics with secrets removed, repair notices, issue templates, security policy |
-| ✅ Languages | English, Dutch, German, French |
+| ✅ Languages | English, Dutch, German, French, Russian |
 | ✅ Tested | Unit tests + tests against a real Home Assistant on every change, hassfest, HACS check, lint, Dependabot |
 | ✅ Releases | Automatic from the changelog, semantic versions |
 | 🔜 Not yet | Async Tuya library, strict typing, real-hardware confirmation for 027/007 — see [`quality_scale.yaml`](custom_components/inkbird_smoker/quality_scale.yaml) |
